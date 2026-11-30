@@ -3,10 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { normalize } from '@/config/normalize'
 import { generateCss } from '@/css/generate'
 import type { FontMetrics } from '@/metrics/lookup'
-import type { FontFile } from '@/sources/google'
+import type { FamilyConfig, FontFile } from '@/types'
 
 const INTER_METRICS: FontMetrics = {
-  capHeight: 768,
   ascent: 1984,
   descent: -494,
   lineGap: 0,
@@ -15,111 +14,93 @@ const INTER_METRICS: FontMetrics = {
   category: 'sans-serif',
 }
 
-const METRICS_MAP = { Inter: INTER_METRICS }
+const FILES: FontFile[] = [400, 700].map((weight) => ({
+  url: `https://fonts.gstatic.com/inter-${weight}.woff2`,
+  filename: `inter-${weight}-normal.woff2`,
+  family: 'Inter',
+  weight,
+  style: 'normal',
+  subset: 'latin',
+  unicodeRange: 'U+0000-00FF',
+}))
 
-const INTER_FILES: FontFile[] = [
-  {
-    url: 'https://fonts.gstatic.com/inter-400.woff2',
-    filename: 'inter-400-normal.woff2',
-    family: 'Inter',
-    weight: 400,
-    style: 'normal',
-    subset: 'latin',
-  },
-  {
-    url: 'https://fonts.gstatic.com/inter-700.woff2',
-    filename: 'inter-700-normal.woff2',
-    family: 'Inter',
-    weight: 700,
-    style: 'normal',
-    subset: 'latin',
-  },
-]
+const ASSETS = Object.fromEntries(FILES.map((f) => [f.filename, `assets/${f.filename}`]))
 
-const ASSET_MAP: Record<string, string> = {
-  'inter-400-normal.woff2': '/assets/inter-400-normal.abc123.woff2',
-  'inter-700-normal.woff2': '/assets/inter-700-normal.def456.woff2',
+function css(cfg: Partial<FamilyConfig> = {}, metrics: Partial<FontMetrics> | null = {}) {
+  const { families } = normalize({ families: { inter: { family: 'Inter', ...cfg } } })
+  const metricsMap: Record<string, FontMetrics> = metrics
+    ? { inter: { ...INTER_METRICS, ...metrics } }
+    : {}
+  return generateCss(families, { inter: FILES }, ASSETS, metricsMap)
 }
 
-describe('generateCss', () => {
-  it('contains @font-face blocks for all files', () => {
-    const { families } = normalize('Inter')
-    const css = generateCss(families, { inter: INTER_FILES }, ASSET_MAP)
-    expect(css).toContain('@font-face')
-    expect(css.match(/@font-face/g)).toHaveLength(2)
+describe('generateCss font faces', () => {
+  it('writes one @font-face per file with its asset URL, weight, display and range', () => {
+    const out = css({ display: 'optional' })
+    expect(out.match(/@font-face/g)).toHaveLength(2)
+    expect(out).toContain("src: url('assets/inter-700-normal.woff2') format('woff2');")
+    expect(out).toContain('font-weight: 700;')
+    expect(out).toContain('font-display: optional;')
+    expect(out).toContain('unicode-range: U+0000-00FF;')
+    expect(out).not.toContain('fonts.gstatic.com')
   })
 
-  it('uses hashed asset paths', () => {
-    const { families } = normalize('Inter')
-    const css = generateCss(families, { inter: INTER_FILES }, ASSET_MAP)
-    expect(css).toContain('inter-400-normal.abc123.woff2')
-    expect(css).toContain('inter-700-normal.def456.woff2')
+  it('exposes each family as a CSS variable and a Tailwind theme token', () => {
+    const out = css({ variable: '--font-sans' })
+    expect(out).toContain(":root {\n  --font-sans: 'Inter', sans-serif;\n}")
+    expect(out).toContain('@theme inline {\n  --font-sans: var(--font-sans);\n}')
+  })
+})
+
+describe('generateCss adjustFontFallback', () => {
+  it('sizes a local system font to match and puts it in the stack', () => {
+    const out = css({ adjustFontFallback: true })
+    expect(out).toContain(
+      "font-family: 'Inter Fallback';\n  src: local('Arial');\n  size-adjust: 106.31%;",
+    )
+    expect(out).toContain("--font-inter: 'Inter', 'Inter Fallback', sans-serif;")
   })
 
-  it('includes :root css variable block', () => {
-    const { families } = normalize('Inter')
-    const css = generateCss(families, { inter: INTER_FILES }, ASSET_MAP)
-    expect(css).toContain(':root')
-    expect(css).toContain('--font-inter')
+  it('picks the system font from the category', () => {
+    expect(css({ adjustFontFallback: true }, { category: 'serif' })).toContain(
+      "local('Times New Roman')",
+    )
+    expect(css({ adjustFontFallback: true }, { category: 'monospace' })).toContain(
+      "local('Courier New')",
+    )
   })
 
-  it('includes @theme inline block', () => {
-    const { families } = normalize('Inter')
-    const css = generateCss(families, { inter: INTER_FILES }, ASSET_MAP)
-    expect(css).toContain('@theme inline')
+  it('uses a named system font', () => {
+    expect(css({ adjustFontFallback: 'Courier New' })).toContain("local('Courier New')")
   })
 
-  it('includes sidecar @font-face when adjustFontFallback: true', () => {
-    const { families } = normalize('Inter')
-    const adjusted = families.map((f) => ({ ...f, adjustFontFallback: true }))
-    const css = generateCss(adjusted, { inter: INTER_FILES }, ASSET_MAP, METRICS_MAP)
-    expect(css).toContain("font-family: 'Inter Fallback'")
-    expect(css).toContain("src: local('Arial')")
-    expect(css).toContain('size-adjust:')
+  it('skips the fallback face for a font without known metrics', () => {
+    const out = css({ adjustFontFallback: 'Helvetica' })
+    expect(out).not.toContain('Fallback')
   })
 
-  it('includes sidecar @font-face when adjustFontFallback is string', () => {
-    const { families } = normalize('Inter')
-    const adjusted = families.map((f) => ({ ...f, adjustFontFallback: 'Arial' }))
-    const css = generateCss(adjusted, { inter: INTER_FILES }, ASSET_MAP, METRICS_MAP)
-    expect(css).toContain("font-family: 'Inter Fallback'")
+  it('skips the fallback face when the web font has no metrics', () => {
+    expect(css({ adjustFontFallback: true }, null)).not.toContain('Fallback')
   })
 
-  it(':root var includes fallback family when adjustFontFallback set', () => {
-    const { families } = normalize('Inter')
-    const adjusted = families.map((f) => ({ ...f, adjustFontFallback: true }))
-    const css = generateCss(adjusted, { inter: INTER_FILES }, ASSET_MAP, METRICS_MAP)
-    expect(css).toContain("'Inter Fallback'")
-    expect(css).toContain(':root')
-  })
-
-  it('no sidecar @font-face when adjustFontFallback: false', () => {
-    const { families } = normalize('Inter')
-    const css = generateCss(families, { inter: INTER_FILES }, ASSET_MAP)
-    expect(css).not.toContain('Inter Fallback')
+  it('writes no fallback face by default', () => {
+    expect(css()).not.toContain('Fallback')
   })
 })
 
 describe('generateCss fallback stack', () => {
-  const files = { inter: INTER_FILES }
-
   it('does not repeat the generic family the user already set', () => {
-    const { families } = normalize('Inter')
-    const withFallback = families.map((f) => ({ ...f, fallback: ['system-ui', 'sans-serif'] }))
-    const css = generateCss(withFallback, files, ASSET_MAP, METRICS_MAP)
-    expect(css).toContain("--font-inter: 'Inter', system-ui, sans-serif;")
+    expect(css({ fallback: ['system-ui', 'sans-serif'] })).toContain(
+      "--font-inter: 'Inter', system-ui, sans-serif;",
+    )
   })
 
-  it('ends a monospace font with monospace', () => {
-    const { families } = normalize('Inter')
-    const mono = { Inter: { ...INTER_METRICS, category: 'monospace' as const } }
-    const css = generateCss(families, files, ASSET_MAP, mono)
-    expect(css).toContain("--font-inter: 'Inter', monospace;")
+  it('ends with the generic family of the category', () => {
+    expect(css({}, { category: 'monospace' })).toContain("--font-inter: 'Inter', monospace;")
+    expect(css({}, { category: 'serif' })).toContain("--font-inter: 'Inter', serif;")
   })
 
   it('defaults to sans-serif without metrics', () => {
-    const { families } = normalize('Inter')
-    const css = generateCss(families, files, ASSET_MAP)
-    expect(css).toContain("--font-inter: 'Inter', sans-serif;")
+    expect(css({}, null)).toContain("--font-inter: 'Inter', sans-serif;")
   })
 })

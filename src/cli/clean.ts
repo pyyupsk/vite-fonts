@@ -4,10 +4,13 @@ import { join } from 'node:path'
 import { defineCommand } from 'citty'
 import { consola } from 'consola'
 
+import { CACHE_SUBDIR } from '@/cache/manifest'
+
 export const cleanCommand = defineCommand({
   meta: { name: 'clean', description: 'Remove font cache' },
   run() {
-    const cacheDir = join(process.cwd(), 'node_modules', '.vite', 'fonts')
+    // Vite's default cacheDir is node_modules/.vite.
+    const cacheDir = join(process.cwd(), 'node_modules', '.vite', CACHE_SUBDIR)
     try {
       rmSync(cacheDir, { recursive: true, force: true })
       consola.success(`Removed ${cacheDir}`)

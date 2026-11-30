@@ -1,10 +1,12 @@
 import type { HtmlTagDescriptor } from 'vite'
 
-import { selectPreloadFiles } from './inject-html'
+import { DEV_CSS_PATH, DEV_FONTS_PATH } from '@/paths'
+import { selectPreloadFiles } from '@/preload'
+
 import type { PluginState } from './state'
 
 export function handleTransformIndexHtml(state: PluginState): HtmlTagDescriptor[] {
-  if (state.config?.inject !== 'auto') return []
+  if (state.config.inject !== 'auto') return []
   if (state.command === 'build') return []
 
   const tags: HtmlTagDescriptor[] = []
@@ -18,7 +20,7 @@ export function handleTransformIndexHtml(state: PluginState): HtmlTagDescriptor[
           rel: 'preload',
           as: 'font',
           type: 'font/woff2',
-          href: `/__fonts/${file.filename}`,
+          href: DEV_FONTS_PATH + file.filename,
           crossorigin: true,
         },
         injectTo: 'head-prepend',
@@ -28,7 +30,7 @@ export function handleTransformIndexHtml(state: PluginState): HtmlTagDescriptor[
 
   tags.push({
     tag: 'link',
-    attrs: { rel: 'stylesheet', href: '/@pyyupsk/fonts' },
+    attrs: { rel: 'stylesheet', href: DEV_CSS_PATH },
     injectTo: 'head',
   })
 

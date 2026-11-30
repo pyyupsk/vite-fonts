@@ -68,6 +68,23 @@ export interface NormalizedFamily {
   preload: boolean | number[]
 }
 
+export interface FontFile {
+  url: string
+  filename: string
+  family: string
+  weight: number | string
+  style: 'normal' | 'italic'
+  subset: string
+  unicodeRange?: string
+}
+
+export type Result<T> = [Error, null] | [null, T]
+
+export interface FontSourceDef {
+  name: string
+  resolve(family: NormalizedFamily): Promise<Result<FontFile[]>>
+}
+
 /** Resolved plugin config passed to internal hooks. */
 export interface FontsConfig {
   source: FontSource

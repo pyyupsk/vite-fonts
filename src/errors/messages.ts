@@ -1,24 +1,15 @@
 import { suggestFonts } from './suggest'
 
-export function fontNotFoundError(family: string, httpStatus: number): Error {
+export function fontNotFoundError(family: string, httpStatus: number, source: string): Error {
   const suggestions = suggestFonts(family)
-  const lines = [`[vite-fonts] Font "${family}" not found on Google Fonts (HTTP ${httpStatus}).`]
+  const lines = [`[vite-fonts] Font "${family}" not found on ${source} (HTTP ${httpStatus}).`]
 
   if (suggestions.length > 0) {
     lines.push('', '  Did you mean:')
     for (const s of suggestions) lines.push(`    → ${s}`)
   }
 
-  lines.push('', `  Check: https://fonts.google.com/?query=${encodeURIComponent(family)}`)
-
   return new Error(lines.join('\n'))
-}
-
-export function weightUnavailableError(family: string, weight: number | string): Error {
-  return new Error(
-    `[vite-fonts] "${family}" doesn't have weight ${weight}.\n\n` +
-      `  Check available weights at: https://fonts.google.com/specimen/${encodeURIComponent(family)}`,
-  )
 }
 
 export function variableCollisionError(variable: string, keys: string[]): Error {
@@ -29,14 +20,10 @@ export function variableCollisionError(variable: string, keys: string[]): Error 
   )
 }
 
-export function networkError(family: string, cause: unknown): Error {
-  let reason: string
-  if (cause instanceof Error) reason = cause.message
-  else if (typeof cause === 'string') reason = cause
-  else reason = JSON.stringify(cause)
+export function networkError(family: string, source: string, cause: Error): Error {
   return new Error(
-    `[vite-fonts] Failed to download "${family}" from Google Fonts.\n\n` +
-      `  ✗ ${reason}\n\n` +
+    `[vite-fonts] Failed to download "${family}" from ${source}.\n\n` +
+      `  ✗ ${cause.message}\n\n` +
       `  Options:\n` +
       `    1. Check internet connection\n` +
       `    2. Use local files instead`,
@@ -55,4 +42,8 @@ export function stateNotInitializedError(): Error {
     `[vite-fonts] Plugin state not initialized.\n\n` +
       `  configResolved must run before buildStart.`,
   )
+}
+
+export function unexpectedResponseError(family: string, source: string): Error {
+  return new Error(`[vite-fonts] ${source} sent metadata for "${family}" in an unexpected format.`)
 }

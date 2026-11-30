@@ -1,3 +1,5 @@
+import { FONTS_CSS } from '@/paths'
+
 /**
  * Astro middleware that injects the fonts stylesheet link into HTML responses.
  * Registered automatically by the Astro integration — do not call directly.
@@ -15,10 +17,10 @@ export async function onRequest(
   if (!contentType.includes('text/html')) return response
 
   const html = await response.text()
-  if (html.includes('/fonts.css')) return new Response(html, response)
+  if (html.includes('/' + FONTS_CSS)) return new Response(html, response)
 
   const base = import.meta.env.BASE_URL ?? '/'
-  const href = (base.endsWith('/') ? base : base + '/') + 'fonts.css'
+  const href = (base.endsWith('/') ? base : base + '/') + FONTS_CSS
   const modified = html.replace('</head>', `  <link rel="stylesheet" href="${href}" />\n  </head>`)
   return new Response(modified, response)
 }

@@ -1,53 +1,59 @@
-import {
-  computeOverrides,
-  defaultFallbackName,
-  getFallbackMetrics,
-  lookupMetrics,
-} from '@/metrics/lookup'
-import type { FontMetrics } from '@/metrics/lookup'
-import type { FontFile } from '@/sources/google'
-import type { NormalizedFamily } from '@/types'
+import { computeOverrides, defaultFallbackName, getFallbackMetrics } from '@/metrics/lookup'
+import type { FallbackOverrides, FontMetrics } from '@/metrics/lookup'
+import type { FontDisplay, FontFile, NormalizedFamily } from '@/types'
 
-import { buildFallbackFontFace } from './fallback'
-import { buildFontFace } from './font-face'
-import { buildThemeBlock } from './theme'
-
-function resolveFallbackName(
-  family: NormalizedFamily,
-  metricsMap: Record<string, FontMetrics>,
-): string | null {
-  if (!family.adjustFontFallback) return null
-  if (typeof family.adjustFontFallback === 'string') return family.adjustFontFallback
-  const metrics = lookupMetrics(family.family, metricsMap)
-  if (!metrics) return null
-  return defaultFallbackName(metrics.category)
+function buildFallbackFontFace(
+  family: string,
+  fallbackName: string,
+  overrides: FallbackOverrides,
+): string {
+  return `@font-face {
+  font-family: '${family} Fallback';
+  src: local('${fallbackName}');
+  size-adjust: ${overrides.sizeAdjust};
+  ascent-override: ${overrides.ascentOverride};
+  descent-override: ${overrides.descentOverride};
+  line-gap-override: ${overrides.lineGapOverride};
+}`
 }
 
-function buildSidecarFontFace(
-  family: NormalizedFamily,
-  metricsMap: Record<string, FontMetrics>,
-): string | null {
-  const fallbackName = resolveFallbackName(family, metricsMap)
-  if (!fallbackName) return null
-
-  const webMetrics = lookupMetrics(family.family, metricsMap)
-  const fallbackMetrics = getFallbackMetrics(fallbackName)
-  if (!webMetrics || !fallbackMetrics) return null
-
-  const overrides = computeOverrides(webMetrics, fallbackMetrics)
-  return buildFallbackFontFace(family.family, fallbackName, overrides)
+function buildFontFace(file: FontFile, assetPath: string, display: FontDisplay): string {
+  const unicodeRange = file.unicodeRange ? `\n  unicode-range: ${file.unicodeRange};` : ''
+  return `@font-face {
+  font-family: '${file.family}';
+  font-style: ${file.style};
+  font-weight: ${file.weight};
+  font-display: ${display};
+  src: url('${assetPath}') format('woff2');${unicodeRange}
+}`
 }
 
-function rootVar(family: NormalizedFamily, metricsMap: Record<string, FontMetrics>): string {
-  const fallbackFamilyName = resolveFallbackName(family, metricsMap)
-  const category = lookupMetrics(family.family, metricsMap)?.category
-  const generic = category === 'serif' || category === 'monospace' ? category : 'sans-serif'
-  const fallbackStack = [
-    ...(fallbackFamilyName ? [`'${family.family} Fallback'`] : []),
-    ...family.fallback,
-  ]
-  if (!fallbackStack.includes(generic)) fallbackStack.push(generic)
-  return `  ${family.variable}: '${family.family}', ${fallbackStack.join(', ')};`
+function buildThemeBlock(families: NormalizedFamily[]): string {
+  if (families.length === 0) return ''
+
+  const vars = families.map((f) => `  ${f.variable}: var(${f.variable});`).join('\n')
+
+  return `@theme inline {\n${vars}\n}`
+}
+
+function fallbackFontName(family: NormalizedFamily, metrics?: FontMetrics): string | null {
+  if (!family.adjustFontFallback || !metrics) return null
+  const name =
+    typeof family.adjustFontFallback === 'string'
+      ? family.adjustFontFallback
+      : defaultFallbackName(metrics.category)
+  return getFallbackMetrics(name) ? name : null
+}
+
+function rootVar(
+  family: NormalizedFamily,
+  metrics: FontMetrics | undefined,
+  hasFallbackFace: boolean,
+): string {
+  const generic = metrics?.category ?? 'sans-serif'
+  const stack = [...(hasFallbackFace ? [`'${family.family} Fallback'`] : []), ...family.fallback]
+  if (!stack.includes(generic)) stack.push(generic)
+  return `  ${family.variable}: '${family.family}', ${stack.join(', ')};`
 }
 
 export function generateCss(
@@ -57,20 +63,22 @@ export function generateCss(
   metricsMap: Record<string, FontMetrics> = {},
 ): string {
   const parts: string[] = []
+  const rootVars: string[] = []
 
   for (const family of families) {
-    const files = filesMap[family.key] ?? []
-    for (const file of files) {
-      const assetPath = assetMap[file.filename] ?? file.filename
-      parts.push(buildFontFace(file, assetPath, family.display))
+    for (const file of filesMap[family.key] ?? []) {
+      parts.push(buildFontFace(file, assetMap[file.filename]!, family.display))
     }
 
-    const sidecar = buildSidecarFontFace(family, metricsMap)
-    if (sidecar) parts.push(sidecar)
+    const metrics = metricsMap[family.key]
+    const fallbackName = fallbackFontName(family, metrics)
+    if (metrics && fallbackName) {
+      const overrides = computeOverrides(metrics, getFallbackMetrics(fallbackName)!)
+      parts.push(buildFallbackFontFace(family.family, fallbackName, overrides))
+    }
+    rootVars.push(rootVar(family, metrics, fallbackName !== null))
   }
 
-  const rootVars = families.map((f) => rootVar(f, metricsMap)).join('\n')
-  parts.push(`:root {\n${rootVars}\n}`, buildThemeBlock(families))
-
+  parts.push(`:root {\n${rootVars.join('\n')}\n}`, buildThemeBlock(families))
   return parts.filter(Boolean).join('\n\n')
 }

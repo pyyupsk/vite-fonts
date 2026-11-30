@@ -1,6 +1,7 @@
-import type { NormalizedFamily } from '@/types'
-
-import type { FontFile } from './google'
+import { fontNotFoundError, networkError, unexpectedResponseError } from '@/errors/messages'
+import { attempt, get, safe } from '@/http'
+import { slug, subsetSlug } from '@/slug'
+import type { FontFile, FontSourceDef, NormalizedFamily } from '@/types'
 
 const API_BASE = 'https://api.fontsource.org/v1/fonts'
 
@@ -23,28 +24,7 @@ export interface FontsourceMetadata {
   unicodeRange: Record<string, string>
 }
 
-export function toFontsourceId(family: string): string {
-  return family.toLowerCase().replace(/\s+/g, '-')
-}
-
-export async function fetchFontsourceMetadata(family: string): Promise<FontsourceMetadata | null> {
-  const id = toFontsourceId(family)
-  const res = await fetch(`${API_BASE}/${id}`)
-  if (!res.ok) return null
-  return (await res.json()) as FontsourceMetadata
-}
-
-export function buildFontsourceFiles(
-  family: NormalizedFamily,
-  metadata: FontsourceMetadata,
-): FontFile[] {
-  const isVariable = family.weights.includes('variable')
-  if (isVariable) {
-    throw new Error(
-      `fontsource source does not support variable weights for "${family.family}" — use static weights instead`,
-    )
-  }
-
+function buildFontsourceFiles(family: NormalizedFamily, metadata: FontsourceMetadata): FontFile[] {
   const numericWeights = family.weights.filter((w): w is number => typeof w === 'number')
   const files: FontFile[] = []
 
@@ -54,11 +34,9 @@ export function buildFontsourceFiles(
         const variant = metadata.variants[weight]?.[style]?.[subset]
         if (!variant) continue
 
-        const familySlug = metadata.id
-        const subsetSlug = subset.replace(/[^a-z0-9]/g, '-')
         files.push({
           url: variant.url.woff2,
-          filename: `${familySlug}-${weight}-${style}-${subsetSlug}.woff2`,
+          filename: `${metadata.id}-${weight}-${style}-${subsetSlug(subset)}.woff2`,
           family: metadata.family,
           weight,
           style,
@@ -70,4 +48,25 @@ export function buildFontsourceFiles(
   }
 
   return files
+}
+
+const NAME = 'Fontsource'
+
+export const fontsource: FontSourceDef = {
+  name: NAME,
+  async resolve(family) {
+    if (family.weights.includes('variable')) {
+      const msg = `fontsource source does not support variable weights for "${family.family}" — use static weights instead`
+      return [new Error(msg), null]
+    }
+    const [err, res] = await get(`${API_BASE}/${slug(family.family)}`)
+    if (err) return [networkError(family.family, NAME, err), null]
+    if (!res.ok) return [fontNotFoundError(family.family, res.status, NAME), null]
+    const [bodyErr, metadata] = await safe(res.json() as Promise<FontsourceMetadata>)
+    if (bodyErr) return [networkError(family.family, NAME, bodyErr), null]
+    // The response is untrusted: any shape the builder cannot read is an error.
+    const [shapeErr, files] = attempt(() => buildFontsourceFiles(family, metadata))
+    if (shapeErr) return [unexpectedResponseError(family.family, NAME), null]
+    return [null, files]
+  },
 }

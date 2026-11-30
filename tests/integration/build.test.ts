@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -18,12 +18,13 @@ const FILES = vi.hoisted(() =>
 )
 
 vi.mock('@/cache/manager', () => ({
-  ensureFonts: vi
-    .fn()
-    .mockResolvedValue([
-      null,
-      { version: 1, families: { inter: { hash: 'stub', files: [], fontFiles: FILES } } },
-    ]),
+  ensureFonts: vi.fn().mockResolvedValue([
+    null,
+    {
+      files: { inter: FILES },
+      report: { source: 'Google Fonts', downloaded: [], local: [], cached: [] },
+    },
+  ]),
 }))
 
 vi.mock('@/dts/generate', () => ({
@@ -110,6 +111,9 @@ describe('@pyyupsk/fonts?url', () => {
 
   beforeAll(() => {
     tmp = mkdtempSync(join(tmpdir(), 'vite-fonts-url-'))
+    const fontsDir = join(tmp, 'cache', 'fonts')
+    mkdirSync(fontsDir, { recursive: true })
+    for (const f of FILES) writeFileSync(join(fontsDir, f.filename), `bytes of ${f.filename}`)
   })
 
   afterAll(() => {
@@ -126,5 +130,52 @@ describe('@pyyupsk/fonts?url', () => {
 
   it('resolves from the chunk with a relative base', async () => {
     expect(await urlFrom('./')).toBe('../fonts.css')
+  })
+})
+
+describe('html and fonts.css output', () => {
+  async function buildPage(inject?: 'auto' | 'manual') {
+    const outDir = join(tmp, `html-${inject}`)
+    await build({
+      root: resolve(__dirname, '../fixtures/basic'),
+      logLevel: 'silent',
+      cacheDir: join(tmp, 'cache'),
+      plugins: [fonts({ inject, families: { inter: { family: 'Inter', weights: [400, 700] } } })],
+      build: { outDir },
+    })
+    return {
+      html: readFileSync(join(outDir, 'index.html'), 'utf8'),
+      css: readFileSync(join(outDir, 'fonts.css'), 'utf8'),
+    }
+  }
+
+  beforeAll(() => {
+    tmp = mkdtempSync(join(tmpdir(), 'vite-fonts-html-'))
+    const fontsDir = join(tmp, 'cache', 'fonts')
+    mkdirSync(fontsDir, { recursive: true })
+    for (const f of FILES) writeFileSync(join(fontsDir, f.filename), `bytes of ${f.filename}`)
+  })
+
+  afterAll(() => rmSync(tmp, { recursive: true, force: true }))
+
+  it('writes fonts.css with URLs relative to it', async () => {
+    const { css } = await buildPage()
+    expect(css).toMatch(/src: url\('assets\/inter-400-normal-[\w-]+\.woff2'\)/)
+    expect(css).toContain("--font-inter: 'Inter', sans-serif;")
+  })
+
+  it('links the preload and fonts.css in the built page', async () => {
+    const { html } = await buildPage('auto')
+    expect(html).toMatch(
+      /<link rel="preload" as="font" type="font\/woff2" href="\/assets\/inter-400-normal-[\w-]+\.woff2" crossorigin>/,
+    )
+    expect(html).not.toContain('inter-700')
+    expect(html).toContain('<link rel="stylesheet" href="/fonts.css">')
+  })
+
+  it('leaves the page alone with inject: manual', async () => {
+    const { html } = await buildPage('manual')
+    expect(html).not.toContain('fonts.css')
+    expect(html).not.toContain('rel="preload"')
   })
 })
