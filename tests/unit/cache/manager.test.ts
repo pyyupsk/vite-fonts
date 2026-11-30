@@ -17,19 +17,31 @@ const MOCK_CSS = `/* latin */
   unicode-range: U+0000-00FF;
 }`
 
-vi.mock('@/cache/download', () => ({
-  downloadFont: vi.fn().mockResolvedValue([null, new Uint8Array([0, 1, 2])]),
-}))
+// Answers the CSS2 request with MOCK_CSS and every woff2 request with font bytes.
+function fakeNetwork(css = MOCK_CSS) {
+  return vi.fn(async (url: string) =>
+    url.endsWith('.woff2')
+      ? {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'content-type': 'font/woff2' }),
+          arrayBuffer: async () => new Uint8Array([0, 1, 2]).buffer,
+        }
+      : { ok: true, status: 200, text: async () => css },
+  )
+}
+
+const fontRequests = (fetchMock: ReturnType<typeof fakeNetwork>) =>
+  fetchMock.mock.calls.filter(([url]) => url.endsWith('.woff2')).length
 
 let cacheDir: string
+let fetchMock: ReturnType<typeof fakeNetwork>
 
 beforeEach(() => {
   cacheDir = join(tmpdir(), `vite-fonts-test-${Date.now()}`)
   mkdirSync(cacheDir, { recursive: true })
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockResolvedValue({ ok: true, status: 200, text: () => Promise.resolve(MOCK_CSS) }),
-  )
+  fetchMock = fakeNetwork()
+  vi.stubGlobal('fetch', fetchMock)
 })
 
 afterEach(() => {
@@ -39,115 +51,120 @@ afterEach(() => {
 })
 
 describe('ensureFonts', () => {
-  it('downloads fonts and writes manifest on first run', async () => {
-    const { families } = normalize('Inter')
-    const [err, manifest] = await ensureFonts(families, 'google', cacheDir)
+  it('downloads each family and returns its files by key', async () => {
+    const [err, result] = await ensureFonts(normalize('Inter').families, 'google', cacheDir)
 
     expect(err).toBeNull()
-    expect(manifest).not.toBeNull()
-    expect(manifest!.version).toBe(1)
-    expect(Object.keys(manifest!.families)).toHaveLength(1)
+    expect(result!.files['inter']!.map((f) => f.filename)).toEqual(['inter-400-normal-latin.woff2'])
+    expect(readdirSync(cacheDir)).toContain('inter-400-normal-latin.woff2')
+    expect(result!.report).toMatchObject({ source: 'Google Fonts', downloaded: ['Inter'] })
   })
 
-  it('manifest lists downloaded files for the family', async () => {
-    const { families } = normalize('Inter')
-    const [, manifest] = await ensureFonts(families, 'google', cacheDir)
-
-    const entry = manifest!.families['inter']
-    expect(entry).toBeDefined()
-    expect(entry!.files.length).toBeGreaterThan(0)
-    expect(entry!.files[0]).toContain('.woff2')
-  })
-
-  it('skips download on cache hit (same hash)', async () => {
-    const { downloadFont } = await import('@/cache/download')
+  it('reuses the cache when the family config did not change', async () => {
     const { families } = normalize('Inter')
 
     await ensureFonts(families, 'google', cacheDir)
-    vi.clearAllMocks()
-    await ensureFonts(families, 'google', cacheDir)
+    fetchMock.mockClear()
+    const [, result] = await ensureFonts(families, 'google', cacheDir)
 
-    expect(downloadFont).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(result!.report.cached).toEqual(['Inter'])
+    expect(result!.files['inter']).toHaveLength(1)
   })
 
-  it('re-downloads when config hash changes', async () => {
-    const { downloadFont } = await import('@/cache/download')
-
+  it('downloads again when the family config changes', async () => {
     await ensureFonts(normalize('Inter').families, 'google', cacheDir)
-    vi.clearAllMocks()
-
+    fetchMock.mockClear()
     await ensureFonts(normalize('Inter:variable').families, 'google', cacheDir)
 
-    expect(downloadFont).toHaveBeenCalled()
+    expect(fontRequests(fetchMock)).toBe(1)
   })
 
-  it('writes manifest.json to cacheDir', async () => {
-    const { families } = normalize('Inter')
-    await ensureFonts(families, 'google', cacheDir)
+  it('ignores a manifest with an older format', async () => {
+    writeFileSync(
+      join(cacheDir, 'manifest.json'),
+      JSON.stringify({ version: 1, families: { inter: { hash: 'x', files: [] } } }),
+    )
 
-    const raw = readFileSync(join(cacheDir, 'manifest.json'), 'utf8')
-    const json = JSON.parse(raw)
-    expect(json.version).toBe(1)
+    const [err] = await ensureFonts(normalize('Inter').families, 'google', cacheDir)
+
+    expect(err).toBeNull()
+    expect(fontRequests(fetchMock)).toBe(1)
   })
 
-  it('prunes families and files no longer in config', async () => {
+  it('removes families and files that are no longer in the config', async () => {
     await ensureFonts(normalize(['Inter', 'Roboto']).families, 'google', cacheDir)
     writeFileSync(join(cacheDir, 'stale.woff2'), '')
 
-    const [, manifest] = await ensureFonts(normalize('Inter').families, 'google', cacheDir)
+    await ensureFonts(normalize('Inter').families, 'google', cacheDir)
 
-    expect(Object.keys(manifest!.families)).toEqual(['inter'])
-    expect(readdirSync(cacheDir).toSorted()).toEqual(
-      ['manifest.json', ...manifest!.families['inter']!.files].toSorted(),
-    )
-  })
-})
-
-describe('ensureFonts with fontsource source', () => {
-  const METADATA = {
-    id: 'inter',
-    family: 'Inter',
-    subsets: ['latin'],
-    weights: [400],
-    styles: ['normal'],
-    variable: true,
-    unicodeRange: { latin: 'U+0000-00FF' },
-    variants: {
-      400: {
-        normal: {
-          latin: {
-            url: {
-              woff2:
-                'https://cdn.jsdelivr.net/fontsource/fonts/inter@latest/latin-400-normal.woff2',
-              woff: '',
-            },
-          },
-        },
-      },
-    },
-  }
-
-  beforeEach(() => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(METADATA) }),
-    )
+    expect(readdirSync(cacheDir).toSorted()).toEqual([
+      'inter-400-normal-latin.woff2',
+      'manifest.json',
+    ])
   })
 
-  it('downloads via metadata lookup, no css parsing', async () => {
-    const { families } = normalize('Inter')
-    const [err, manifest] = await ensureFonts(families, 'fontsource', cacheDir)
+  it('copies local files instead of downloading', async () => {
+    const path = join(cacheDir, '..', `local-${Date.now()}.woff2`)
+    writeFileSync(path, 'local bytes')
+    const families = normalize({
+      families: { brand: { family: 'Brand', local: [{ path, weight: 400 }] } },
+    }).families
+
+    const [err, result] = await ensureFonts(families, 'google', cacheDir)
+    rmSync(path)
 
     expect(err).toBeNull()
-    const entry = manifest!.families['inter']
-    expect(entry!.files).toEqual(['inter-400-normal-latin.woff2'])
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(result!.report.local).toEqual(['Brand'])
+    expect(readFileSync(join(cacheDir, result!.files['brand']![0]!.filename), 'utf8')).toBe(
+      'local bytes',
+    )
   })
 
-  it('errors when metadata fetch fails', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }))
-    const { families } = normalize('Inter')
-    const [err] = await ensureFonts(families, 'fontsource', cacheDir)
+  it('keeps local files of two families apart when they share a file name', async () => {
+    const dirs = ['a', 'b'].map((d) => join(cacheDir, '..', `local-${d}-${Date.now()}`))
+    for (const d of dirs) {
+      mkdirSync(d, { recursive: true })
+      writeFileSync(join(d, 'Regular.woff2'), d)
+    }
+    const families = normalize({
+      families: {
+        one: { family: 'One', local: [{ path: join(dirs[0]!, 'Regular.woff2'), weight: 400 }] },
+        two: { family: 'Two', local: [{ path: join(dirs[1]!, 'Regular.woff2'), weight: 400 }] },
+      },
+    }).families
 
-    expect(err).not.toBeNull()
+    const [, result] = await ensureFonts(families, 'google', cacheDir)
+    for (const d of dirs) rmSync(d, { recursive: true })
+
+    const read = (key: string) =>
+      readFileSync(join(cacheDir, result!.files[key]![0]!.filename), 'utf8')
+    expect(read('one')).toBe(dirs[0])
+    expect(read('two')).toBe(dirs[1])
+  })
+
+  it('reports a missing local file', async () => {
+    const families = normalize({
+      families: {
+        brand: { family: 'Brand', local: [{ path: '/missing/Brand.woff2', weight: 400 }] },
+      },
+    }).families
+
+    const [err] = await ensureFonts(families, 'google', cacheDir)
+
+    expect(err?.message).toContain('/missing/Brand.woff2')
+    expect(err?.message).toContain('families.brand')
+  })
+
+  it('returns an error when the cache folder cannot be created', async () => {
+    const [err] = await ensureFonts(normalize('Inter').families, 'google', '/proc/vite-fonts-test')
+    expect(err).toBeInstanceOf(Error)
+  })
+
+  it('uses the configured source', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 404 }))
+    const [err] = await ensureFonts(normalize('Inter').families, 'fontsource', cacheDir)
+    expect(err?.message).toContain('not found on Fontsource')
   })
 })

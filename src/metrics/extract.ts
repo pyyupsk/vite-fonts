@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { create } from 'fontkit'
 import type { Font } from 'fontkit'
 
-import type { FontFile } from '@/sources/google'
+import type { FontFile } from '@/types'
 
 import categories from './categories.json'
 import type { FontMetrics } from './lookup'
@@ -35,7 +35,6 @@ export async function extractMetrics(
     const post = (font as unknown as Record<string, { isFixedPitch?: number } | undefined>)['post']
 
     return {
-      capHeight: font.capHeight ?? 0,
       ascent: font.ascent,
       descent: font.descent,
       lineGap: font.lineGap,

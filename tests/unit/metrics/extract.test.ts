@@ -9,7 +9,6 @@ import { extractMetrics } from '@/metrics/extract'
 const fakeFont = {
   'OS/2': { xAvgCharWidth: 581, sFamilyClass: 0 },
   post: { isFixedPitch: 0 },
-  capHeight: 710,
   ascent: 1005,
   descent: -295,
   lineGap: 0,

@@ -4,14 +4,13 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { CacheManifest } from '@/cache/manager'
+import type { CacheManifest } from '@/cache/manifest'
 
 const MANIFEST: CacheManifest = {
-  version: 1,
+  version: 2,
   families: {
     inter: {
-      hash: 'abc123def456',
-      files: ['inter-400-normal.woff2', 'inter-700-normal.woff2'],
+      hash: 'abc123de',
       fontFiles: [
         {
           url: '',

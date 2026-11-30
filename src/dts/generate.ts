@@ -17,7 +17,7 @@ export async function generateDts(
 
   const fontEntries = families
     .map((f) => {
-      const weightsLiteral = f.weights.map((w) => JSON.stringify(w)).join('; ')
+      const weightsLiteral = f.weights.map((w) => JSON.stringify(w)).join(', ')
       return `    ${JSON.stringify(f.key)}: { family: ${JSON.stringify(f.family)}; variable: ${JSON.stringify(f.variable)}; cssVar: ${JSON.stringify('var(' + f.variable + ')')}; weights: [${weightsLiteral}]; preloads: FontPreload[] };`
     })
     .join('\n')

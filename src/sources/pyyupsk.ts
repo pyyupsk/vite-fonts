@@ -1,6 +1,7 @@
-import type { NormalizedFamily } from '@/types'
-
-import type { FontFile } from './google'
+import { fontNotFoundError, networkError } from '@/errors/messages'
+import { get } from '@/http'
+import { slug } from '@/slug'
+import type { FontFile, FontSourceDef, NormalizedFamily, Result } from '@/types'
 
 const API_BASE = 'https://fonts-api.fasu.dev/api/fonts'
 
@@ -23,17 +24,6 @@ interface PyyupskFamily {
 export interface PyyupskMetadata {
   family: PyyupskFamily
   variants: PyyupskVariant[]
-}
-
-export function toPyyupskId(family: string): string {
-  return family.toLowerCase().replace(/\s+/g, '-')
-}
-
-export async function fetchPyyupskMetadata(family: string): Promise<PyyupskMetadata | null> {
-  const id = toPyyupskId(family)
-  const res = await fetch(`${API_BASE}/${id}`)
-  if (!res.ok) return null
-  return (await res.json()) as PyyupskMetadata
 }
 
 function variableRange(metadata: PyyupskMetadata): { min: number; max: number } | null {
@@ -89,18 +79,38 @@ function buildStaticFiles(family: NormalizedFamily, metadata: PyyupskMetadata): 
   return files
 }
 
-export function buildPyyupskFiles(family: NormalizedFamily, metadata: PyyupskMetadata): FontFile[] {
+function buildPyyupskFiles(
+  family: NormalizedFamily,
+  metadata: PyyupskMetadata,
+): Result<FontFile[]> {
   const wantsVariable = family.weights.includes('variable')
   const range = variableRange(metadata)
 
   if (wantsVariable && !range) {
-    throw new Error(`pyyupsk source does not provide a variable font for "${family.family}"`)
+    return [
+      new Error(`pyyupsk source does not provide a variable font for "${family.family}"`),
+      null,
+    ]
   }
   if (!wantsVariable && range) {
-    throw new Error(
-      `pyyupsk source only provides "${family.family}" as a variable font — use "${family.family}:variable"`,
-    )
+    const msg = `pyyupsk source only provides "${family.family}" as a variable font — use "${family.family}:variable"`
+    return [new Error(msg), null]
   }
 
-  return range ? buildVariableFiles(family, metadata, range) : buildStaticFiles(family, metadata)
+  return [
+    null,
+    range ? buildVariableFiles(family, metadata, range) : buildStaticFiles(family, metadata),
+  ]
+}
+
+const NAME = 'Fonts by pyyupsk'
+
+export const pyyupsk: FontSourceDef = {
+  name: NAME,
+  async resolve(family) {
+    const [err, res] = await get(`${API_BASE}/${slug(family.family)}`)
+    if (err) return [networkError(family.family, NAME, err), null]
+    if (!res.ok) return [fontNotFoundError(family.family, res.status, NAME), null]
+    return buildPyyupskFiles(family, (await res.json()) as PyyupskMetadata)
+  },
 }

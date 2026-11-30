@@ -1,11 +1,10 @@
 export interface FontMetrics {
-  capHeight: number
   ascent: number
   descent: number
   lineGap: number
   unitsPerEm: number
   xWidthAvg: number
-  category: 'sans-serif' | 'serif' | 'monospace' | 'display'
+  category: 'sans-serif' | 'serif' | 'monospace'
 }
 
 export interface FallbackOverrides {
@@ -17,7 +16,6 @@ export interface FallbackOverrides {
 
 const SYSTEM_METRICS: Record<string, FontMetrics> = {
   Arial: {
-    capHeight: 716,
     ascent: 1854,
     descent: -434,
     lineGap: 67,
@@ -26,7 +24,6 @@ const SYSTEM_METRICS: Record<string, FontMetrics> = {
     category: 'sans-serif',
   },
   'Times New Roman': {
-    capHeight: 662,
     ascent: 1825,
     descent: -443,
     lineGap: 87,
@@ -35,7 +32,6 @@ const SYSTEM_METRICS: Record<string, FontMetrics> = {
     category: 'serif',
   },
   'Courier New': {
-    capHeight: 571,
     ascent: 1705,
     descent: -615,
     lineGap: 0,
@@ -49,19 +45,10 @@ const DEFAULT_FALLBACKS: Record<FontMetrics['category'], string> = {
   'sans-serif': 'Arial',
   serif: 'Times New Roman',
   monospace: 'Courier New',
-  display: 'Arial',
 }
 
 function pct(value: number): string {
   return (Math.round(value * 10000) / 100).toFixed(2) + '%'
-}
-
-export function lookupMetrics(
-  family: string,
-  metricsMap: Record<string, FontMetrics>,
-): FontMetrics | null {
-  const key = Object.keys(metricsMap).find((k) => k.toLowerCase() === family.toLowerCase())
-  return key ? (metricsMap[key] ?? null) : null
 }
 
 export function getFallbackMetrics(name: string): FontMetrics | null {

@@ -1,28 +1,36 @@
-import type { FontMetrics } from '@/metrics/lookup'
-import type { FontFile } from '@/sources/google'
-import type { FontsConfig } from '@/types'
+import type { Logger } from 'vite'
 
-/** Mutable state shared across all Vite plugin hooks within a single build. */
-export interface PluginState {
-  config: FontsConfig | null
-  cacheDir: string | null
-  root: string | null
-  outDir: string | null
-  /** Vite `base`. */
-  base: string
-  command: 'serve' | 'build'
-  filesMap: Record<string, FontFile[]>
-  metricsMap: Record<string, FontMetrics>
-  assetRefIds: Record<string, Record<string, string>>
-  htmlInject: string | null
+import type { FontMetrics } from '@/metrics/lookup'
+import type { FontFile, FontsConfig } from '@/types'
+
+/** Paths are relative to `outDir`. */
+export interface HtmlInject {
+  outDir: string
+  preloads: string[]
+  stylesheet: string
 }
 
-export function createPluginState(): PluginState {
+export interface PluginState {
+  config: FontsConfig
+  logger: Logger | null
+  cacheDir: string | null
+  root: string | null
+  base: string
+  command: 'serve' | 'build'
+  /** Keyed by family key. */
+  filesMap: Record<string, FontFile[]>
+  /** Keyed by family key. */
+  metricsMap: Record<string, FontMetrics>
+  assetRefIds: Record<string, Record<string, string>>
+  htmlInject: HtmlInject | null
+}
+
+export function createPluginState(config: FontsConfig): PluginState {
   return {
-    config: null,
+    config,
+    logger: null,
     cacheDir: null,
     root: null,
-    outDir: null,
     base: '/',
     command: 'serve',
     filesMap: {},

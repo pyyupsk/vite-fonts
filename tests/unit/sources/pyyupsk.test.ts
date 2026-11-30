@@ -1,12 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { normalize } from '@/config/normalize'
-import {
-  buildPyyupskFiles,
-  fetchPyyupskMetadata,
-  toPyyupskId,
-  type PyyupskMetadata,
-} from '@/sources/pyyupsk'
+import { pyyupsk } from '@/sources/pyyupsk'
+import type { PyyupskMetadata } from '@/sources/pyyupsk'
 
 const STATIC_METADATA: PyyupskMetadata = {
   family: {
@@ -54,69 +50,44 @@ const VARIABLE_METADATA: PyyupskMetadata = {
   ],
 }
 
-describe('toPyyupskId', () => {
-  it('lowercases and dashes spaces', () => {
-    expect(toPyyupskId('Fira Code')).toBe('fira-code')
-  })
-})
+function stubMetadata(metadata: PyyupskMetadata) {
+  const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(metadata) })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
 
-describe('fetchPyyupskMetadata', () => {
-  it('returns parsed metadata on success', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(STATIC_METADATA) }),
-    )
+afterEach(() => vi.unstubAllGlobals())
 
-    const result = await fetchPyyupskMetadata('Lobster')
-    expect(result).toEqual(STATIC_METADATA)
-    vi.unstubAllGlobals()
+describe('pyyupsk.resolve', () => {
+  it('looks the family up by its kebab-case id', async () => {
+    const fetchMock = stubMetadata(STATIC_METADATA)
+    await pyyupsk.resolve(normalize(['Fira Code']).families[0]!)
+    expect(fetchMock.mock.calls[0]![0]).toBe('https://fonts-api.fasu.dev/api/fonts/fira-code')
   })
 
-  it('returns null on non-ok response', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }))
-    const result = await fetchPyyupskMetadata('Unknown Font')
-    expect(result).toBeNull()
-    vi.unstubAllGlobals()
-  })
-})
-
-describe('buildPyyupskFiles', () => {
-  it('builds files for static weights', () => {
-    const base = normalize(['Lobster']).families[0]! // nosonar - noUncheckedIndexedAccess makes [0] T|undefined; ! is correct
-    const family = { ...base, weights: [400] as (number | 'variable')[] }
-    const files = buildPyyupskFiles(family, STATIC_METADATA)
-
+  it('returns the static weights that the metadata has', async () => {
+    stubMetadata(STATIC_METADATA)
+    const [, files] = await pyyupsk.resolve(normalize(['Lobster']).families[0]!)
     expect(files).toHaveLength(1)
-    expect(files[0]!.url).toContain('lobster-normal-400.woff2')
-    expect(files[0]!.weight).toBe(400)
+    expect(files![0]).toMatchObject({ weight: 400, url: STATIC_METADATA.variants[0]!.fileUrl })
   })
 
-  it('skips combos missing from metadata variants', () => {
-    const base = normalize(['Lobster']).families[0]! // nosonar - noUncheckedIndexedAccess makes [0] T|undefined; ! is correct
-    const family = { ...base, weights: [900] as (number | 'variable')[] }
-    const files = buildPyyupskFiles(family, STATIC_METADATA)
-
-    expect(files).toHaveLength(0)
+  it('returns one variable-range file per style', async () => {
+    stubMetadata(VARIABLE_METADATA)
+    const inter = normalize({ families: { sans: { family: 'Inter', weights: ['variable'] } } })
+    const [, files] = await pyyupsk.resolve(inter.families[0]!)
+    expect(files).toEqual([expect.objectContaining({ weight: '100 900', style: 'normal' })])
   })
 
-  it('builds a variable-range file per style', () => {
-    const family = normalize(['Inter:variable']).families[0]! // nosonar - noUncheckedIndexedAccess makes [0] T|undefined; ! is correct
-    const files = buildPyyupskFiles(family, VARIABLE_METADATA)
-
-    expect(files).toHaveLength(1)
-    expect(files[0]!.weight).toBe('100 900')
-    expect(files[0]!.url).toContain('inter-normal-variable.woff2')
+  it('rejects a variable request for a static-only family', async () => {
+    stubMetadata(STATIC_METADATA)
+    const [err] = await pyyupsk.resolve(normalize(['Lobster:variable']).families[0]!)
+    expect(err?.message).toMatch(/does not provide a variable/)
   })
 
-  it('throws when family has no variable font', () => {
-    const family = normalize(['Lobster:variable']).families[0]! // nosonar - noUncheckedIndexedAccess makes [0] T|undefined; ! is correct
-    expect(() => buildPyyupskFiles(family, STATIC_METADATA)).toThrow(/does not provide a variable/)
-  })
-
-  it('throws when requesting static weights from a variable-only family', () => {
-    const family = normalize(['Inter']).families[0]! // nosonar - noUncheckedIndexedAccess makes [0] T|undefined; ! is correct
-    expect(() => buildPyyupskFiles(family, VARIABLE_METADATA)).toThrow(
-      /only provides .* as a variable font/,
-    )
+  it('rejects static weights for a variable-only family', async () => {
+    stubMetadata(VARIABLE_METADATA)
+    const [err] = await pyyupsk.resolve(normalize(['Inter']).families[0]!)
+    expect(err?.message).toMatch(/only provides "Inter" as a variable font/)
   })
 })

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { normalize } from '@/config/normalize'
 import type { PluginState } from '@/hooks/state'
 import { handleTransformIndexHtml } from '@/hooks/transform-html'
-import type { FontFile } from '@/sources/google'
+import type { FontFile } from '@/types'
 
 const INTER_FILES: FontFile[] = [
   {
@@ -34,8 +34,8 @@ function makeState(overrides: Partial<PluginState> = {}): PluginState {
     filesMap: { inter: INTER_FILES },
     metricsMap: {},
     assetRefIds: {},
-    outDir: null,
     base: '/',
+    logger: null,
     htmlInject: null,
     ...overrides,
   }

@@ -1,17 +1,10 @@
-import type { NormalizedFamily } from '@/types'
-
-export interface FontFile {
-  url: string
-  filename: string
-  family: string
-  weight: number | string
-  style: 'normal' | 'italic'
-  subset: string
-  unicodeRange?: string
-}
+import { fontNotFoundError, networkError } from '@/errors/messages'
+import { get } from '@/http'
+import { slug, subsetSlug } from '@/slug'
+import type { FontFile, FontSourceDef, NormalizedFamily, Result } from '@/types'
 
 const VARIABLE_RANGE = '100..900'
-const BASE_URL = 'https://fonts.googleapis.com/css2'
+const METADATA_BASE = 'https://fonts.google.com/metadata/fonts'
 
 const RE_BLOCK = /\/\*\s*([^*]+?)\s*\*\/\s*(@font-face\s*\{[^}]+\})/g
 const RE_URL = /url\(([^)]+)\)/
@@ -20,7 +13,7 @@ const RE_WEIGHT = /font-weight:\s*(\d+(?:\s+\d+)?)/
 const RE_STYLE = /font-style:\s*([^\s;]+)/
 const RE_UNICODE_RANGE = /unicode-range:\s*([^;]+)/
 
-export function buildFamilyParam(family: NormalizedFamily, variableRange = VARIABLE_RANGE): string {
+function buildFamilyParam(family: NormalizedFamily, variableRange = VARIABLE_RANGE): string {
   const isVariable = family.weights.includes('variable')
   const hasItalic = family.styles.includes('italic')
   const extraAxes = family.axes.filter((a) => a !== 'wght' && a !== 'ital').toSorted()
@@ -47,54 +40,36 @@ export function buildFamilyParam(family: NormalizedFamily, variableRange = VARIA
   return `${family.family}:wght@${numericWeights.join(';')}`
 }
 
-export function buildGoogleFontsUrl(
+function buildCss2Url(
+  baseUrl: string,
   family: NormalizedFamily,
   variableRange = VARIABLE_RANGE,
 ): string {
   const familyParam = buildFamilyParam(family, variableRange)
-
-  return `${BASE_URL}?family=${encodeURIComponent(familyParam)}&display=${family.display}`
-}
-
-const METADATA_BASE = 'https://fonts.google.com/metadata/fonts'
-
-interface GoogleFontAxis {
-  tag: string
-  min: number
-  max: number
-  defaultValue: number
+  return `${baseUrl}?family=${encodeURIComponent(familyParam)}&display=${family.display}`
 }
 
 interface GoogleFontMetadata {
-  axes: GoogleFontAxis[]
+  axes: { tag: string; min: number; max: number }[]
 }
 
-export async function fetchGoogleFontMetadata(
-  familyName: string,
-): Promise<GoogleFontMetadata | null> {
+async function fetchVariableRange(familyName: string): Promise<string | null> {
+  const [err, res] = await get(`${METADATA_BASE}/${encodeURIComponent(familyName)}`)
+  if (err || !res.ok) return null
   try {
-    const res = await fetch(`${METADATA_BASE}/${encodeURIComponent(familyName)}`)
-    if (!res.ok) return null
-    const text = await res.text()
     // Response is prefixed with )]}' to prevent JSON hijacking
-    return JSON.parse(text.replace(/^\)\]\}'\n/, '')) as GoogleFontMetadata
+    const text = (await res.text()).replace(/^\)\]\}'\n/, '')
+    const wght = (JSON.parse(text) as GoogleFontMetadata).axes.find((a) => a.tag === 'wght')
+    return wght ? `${Math.round(wght.min)}..${Math.round(wght.max)}` : null
   } catch {
     return null
   }
 }
 
-export function variableRangeFromMetadata(metadata: GoogleFontMetadata): string {
-  const wght = metadata.axes.find((a) => a.tag === 'wght')
-  if (!wght) return VARIABLE_RANGE
-  return `${Math.round(wght.min)}..${Math.round(wght.max)}`
-}
-
-export function parseGoogleFontsCss(css: string, subsets = ['latin']): FontFile[] {
+function parseCss2(css: string, subsets: string[]): FontFile[] {
   const results: FontFile[] = []
-  let match: RegExpExecArray | null
 
-  RE_BLOCK.lastIndex = 0
-  while ((match = RE_BLOCK.exec(css)) !== null) {
+  for (const match of css.matchAll(RE_BLOCK)) {
     const subset = match[1]?.trim() ?? 'latin'
     const block = match[2] ?? ''
 
@@ -107,14 +82,36 @@ export function parseGoogleFontsCss(css: string, subsets = ['latin']): FontFile[
     const unicodeRange = ((RE_UNICODE_RANGE.exec(block) ?? [])[1] ?? '').trim() || undefined
 
     const weight = /^\d+$/.test(weightRaw) ? Number(weightRaw) : weightRaw
-
-    const familySlug = family.toLowerCase().replace(/\s+/g, '-')
-    const subsetSlug = subset.replace(/[^a-z0-9]/g, '-')
     const weightSlug = String(weight).replace(/\s+/g, '-')
-    const filename = `${familySlug}-${weightSlug}-${style}-${subsetSlug}.woff2`
+    const filename = `${slug(family)}-${weightSlug}-${style}-${subsetSlug(subset)}.woff2`
 
     results.push({ url, filename, family, weight, style, subset, unicodeRange })
   }
 
   return results
 }
+
+// Bunny Fonts serves the same CSS2 API as Google Fonts.
+function css2Source(name: string, baseUrl: string): FontSourceDef {
+  async function fetchCss(family: NormalizedFamily): Promise<Result<Response>> {
+    const result = await get(buildCss2Url(baseUrl, family))
+    const [err, res] = result
+    // A variable font with a narrower wght range than 100..900 gets HTTP 400.
+    if (err || res.status !== 400 || !family.weights.includes('variable')) return result
+    const range = await fetchVariableRange(family.family)
+    return range ? get(buildCss2Url(baseUrl, family, range)) : result
+  }
+
+  return {
+    name,
+    async resolve(family) {
+      const [err, res] = await fetchCss(family)
+      if (err) return [networkError(family.family, name, err), null]
+      if (!res.ok) return [fontNotFoundError(family.family, res.status, name), null]
+      return [null, parseCss2(await res.text(), family.subsets)]
+    },
+  }
+}
+
+export const google = css2Source('Google Fonts', 'https://fonts.googleapis.com/css2')
+export const bunny = css2Source('Bunny Fonts', 'https://fonts.bunny.net/css2')

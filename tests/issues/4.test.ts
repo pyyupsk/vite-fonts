@@ -35,9 +35,16 @@ const MOCK_METADATA = {
   ],
 }
 
-vi.mock('@/cache/download', () => ({
-  downloadFont: vi.fn().mockResolvedValue([null, new Uint8Array([0, 1, 2])]),
-}))
+// The CSS2 response for the retry, and font bytes for every woff2 request.
+const network = async (url: string) =>
+  url.endsWith('.woff2')
+    ? {
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'font/woff2' }),
+        arrayBuffer: async () => new ArrayBuffer(3),
+      }
+    : { ok: true, status: 200, text: async () => MOCK_CSS }
 
 let cacheDir: string
 
@@ -63,7 +70,7 @@ describe('issue #4 — variable font with trailing number (Source Serif 4)', () 
           ok: true,
           text: () => Promise.resolve(`)]}'\n${JSON.stringify(MOCK_METADATA)}`),
         })
-        .mockResolvedValue({ ok: true, status: 200, text: () => Promise.resolve(MOCK_CSS) }),
+        .mockImplementation(network),
     )
 
     const { families } = normalize({
@@ -77,11 +84,10 @@ describe('issue #4 — variable font with trailing number (Source Serif 4)', () 
       },
     })
 
-    const [err, manifest] = await ensureFonts(families, 'google', cacheDir)
+    const [err, result] = await ensureFonts(families, 'google', cacheDir)
 
     expect(err).toBeNull()
-    expect(manifest).not.toBeNull()
-    expect(manifest!.families['source-serif-4']).toBeDefined()
+    expect(result!.files['source-serif-4']).toHaveLength(1)
   })
 
   it('retries with wght range derived from metadata (200..900)', async () => {
@@ -92,7 +98,7 @@ describe('issue #4 — variable font with trailing number (Source Serif 4)', () 
         ok: true,
         text: () => Promise.resolve(`)]}'\n${JSON.stringify(MOCK_METADATA)}`),
       })
-      .mockResolvedValue({ ok: true, status: 200, text: () => Promise.resolve(MOCK_CSS) })
+      .mockImplementation(network)
 
     vi.stubGlobal('fetch', fetchMock)
 

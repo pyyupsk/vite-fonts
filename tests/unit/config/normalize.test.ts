@@ -94,4 +94,19 @@ describe('normalize', () => {
       }),
     ).toThrow('families.sans')
   })
+
+  it('top-level preload list picks the families to preload', () => {
+    const { families } = normalize({ preload: ['Inter'], families: ['Inter', 'Lato'] })
+    expect(families.map((f) => f.preload)).toEqual([true, false])
+  })
+
+  it('top-level subsets and display apply to every family without its own value', () => {
+    const { families } = normalize({
+      subsets: ['latin', 'thai'],
+      display: 'optional',
+      families: { a: { family: 'Inter' }, b: { family: 'Lato', subsets: ['latin'] } },
+    })
+    expect(families.map((f) => f.subsets)).toEqual([['latin', 'thai'], ['latin']])
+    expect(families.map((f) => f.display)).toEqual(['optional', 'optional'])
+  })
 })
