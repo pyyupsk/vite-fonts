@@ -40,12 +40,14 @@ function buildSidecarFontFace(
 
 function rootVar(family: NormalizedFamily, metricsMap: Record<string, FontMetrics>): string {
   const fallbackFamilyName = resolveFallbackName(family, metricsMap)
+  const category = lookupMetrics(family.family, metricsMap)?.category
+  const generic = category === 'serif' || category === 'monospace' ? category : 'sans-serif'
   const fallbackStack = [
     ...(fallbackFamilyName ? [`'${family.family} Fallback'`] : []),
     ...family.fallback,
-    'sans-serif',
-  ].join(', ')
-  return `  ${family.variable}: '${family.family}', ${fallbackStack};`
+  ]
+  if (!fallbackStack.includes(generic)) fallbackStack.push(generic)
+  return `  ${family.variable}: '${family.family}', ${fallbackStack.join(', ')};`
 }
 
 export function generateCss(

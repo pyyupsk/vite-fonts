@@ -99,3 +99,27 @@ describe('generateCss', () => {
     expect(css).not.toContain('Inter Fallback')
   })
 })
+
+describe('generateCss fallback stack', () => {
+  const files = { inter: INTER_FILES }
+
+  it('does not repeat the generic family the user already set', () => {
+    const { families } = normalize('Inter')
+    const withFallback = families.map((f) => ({ ...f, fallback: ['system-ui', 'sans-serif'] }))
+    const css = generateCss(withFallback, files, ASSET_MAP, METRICS_MAP)
+    expect(css).toContain("--font-inter: 'Inter', system-ui, sans-serif;")
+  })
+
+  it('ends a monospace font with monospace', () => {
+    const { families } = normalize('Inter')
+    const mono = { Inter: { ...INTER_METRICS, category: 'monospace' as const } }
+    const css = generateCss(families, files, ASSET_MAP, mono)
+    expect(css).toContain("--font-inter: 'Inter', monospace;")
+  })
+
+  it('defaults to sans-serif without metrics', () => {
+    const { families } = normalize('Inter')
+    const css = generateCss(families, files, ASSET_MAP)
+    expect(css).toContain("--font-inter: 'Inter', sans-serif;")
+  })
+})
