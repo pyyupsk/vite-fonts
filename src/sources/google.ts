@@ -1,5 +1,5 @@
 import { fontNotFoundError, networkError } from '@/errors/messages'
-import { get } from '@/http'
+import { get, safe } from '@/http'
 import { slug, subsetSlug } from '@/slug'
 import type { FontFile, FontSourceDef, NormalizedFamily, Result } from '@/types'
 
@@ -108,7 +108,9 @@ function css2Source(name: string, baseUrl: string): FontSourceDef {
       const [err, res] = await fetchCss(family)
       if (err) return [networkError(family.family, name, err), null]
       if (!res.ok) return [fontNotFoundError(family.family, res.status, name), null]
-      return [null, parseCss2(await res.text(), family.subsets)]
+      const [bodyErr, css] = await safe(res.text())
+      if (bodyErr) return [networkError(family.family, name, bodyErr), null]
+      return [null, parseCss2(css, family.subsets)]
     },
   }
 }

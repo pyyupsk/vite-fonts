@@ -90,4 +90,11 @@ describe('pyyupsk.resolve', () => {
     const [err] = await pyyupsk.resolve(normalize(['Inter']).families[0]!)
     expect(err?.message).toMatch(/only provides "Inter" as a variable font/)
   })
+
+  it('returns an error for metadata that is not JSON', async () => {
+    const res = { ok: true, json: () => Promise.reject(new SyntaxError('Unexpected token <')) }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res))
+    const [err] = await pyyupsk.resolve(normalize(['Lobster']).families[0]!)
+    expect(err?.message).toContain('Unexpected token <')
+  })
 })

@@ -1,5 +1,5 @@
 import { fontNotFoundError, networkError } from '@/errors/messages'
-import { get } from '@/http'
+import { get, safe } from '@/http'
 import { slug, subsetSlug } from '@/slug'
 import type { FontFile, FontSourceDef, NormalizedFamily } from '@/types'
 
@@ -62,6 +62,8 @@ export const fontsource: FontSourceDef = {
     const [err, res] = await get(`${API_BASE}/${slug(family.family)}`)
     if (err) return [networkError(family.family, NAME, err), null]
     if (!res.ok) return [fontNotFoundError(family.family, res.status, NAME), null]
-    return [null, buildFontsourceFiles(family, (await res.json()) as FontsourceMetadata)]
+    const [bodyErr, metadata] = await safe(res.json() as Promise<FontsourceMetadata>)
+    if (bodyErr) return [networkError(family.family, NAME, bodyErr), null]
+    return [null, buildFontsourceFiles(family, metadata)]
   },
 }

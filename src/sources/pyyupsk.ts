@@ -1,5 +1,5 @@
 import { fontNotFoundError, networkError } from '@/errors/messages'
-import { get } from '@/http'
+import { get, safe } from '@/http'
 import { slug } from '@/slug'
 import type { FontFile, FontSourceDef, NormalizedFamily, Result } from '@/types'
 
@@ -111,6 +111,8 @@ export const pyyupsk: FontSourceDef = {
     const [err, res] = await get(`${API_BASE}/${slug(family.family)}`)
     if (err) return [networkError(family.family, NAME, err), null]
     if (!res.ok) return [fontNotFoundError(family.family, res.status, NAME), null]
-    return buildPyyupskFiles(family, (await res.json()) as PyyupskMetadata)
+    const [bodyErr, metadata] = await safe(res.json() as Promise<PyyupskMetadata>)
+    if (bodyErr) return [networkError(family.family, NAME, bodyErr), null]
+    return buildPyyupskFiles(family, metadata)
   },
 }

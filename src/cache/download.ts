@@ -1,4 +1,4 @@
-import { get } from '@/http'
+import { get, safe } from '@/http'
 import type { Result } from '@/types'
 
 const ALLOWED_CONTENT_TYPES = ['font/woff2', 'application/octet-stream', 'application/font-woff2']
@@ -19,5 +19,7 @@ export async function downloadFont(url: string): Promise<Result<Uint8Array>> {
     ]
   }
 
-  return [null, new Uint8Array(await res.arrayBuffer())]
+  const [bodyErr, body] = await safe(res.arrayBuffer())
+  if (bodyErr) return [bodyErr, null]
+  return [null, new Uint8Array(body)]
 }

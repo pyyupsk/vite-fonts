@@ -102,4 +102,11 @@ describe('fontsource.resolve', () => {
     const [err] = await fontsource.resolve(family({ weights: [400] }))
     expect(err?.message).toContain('not found on Fontsource (HTTP 404)')
   })
+
+  it('returns an error for metadata that is not JSON', async () => {
+    const res = { ok: true, json: () => Promise.reject(new SyntaxError('Unexpected token <')) }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res))
+    const [err] = await fontsource.resolve(family({ weights: [400] }))
+    expect(err?.message).toContain('Unexpected token <')
+  })
 })

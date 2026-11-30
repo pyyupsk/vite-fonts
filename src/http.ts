@@ -10,10 +10,14 @@ export function toError(e: unknown): Error {
   return e instanceof Error ? e : new Error(String(e))
 }
 
-export async function get(url: string): Promise<Result<Response>> {
+export async function safe<T>(promise: Promise<T>): Promise<Result<T>> {
   try {
-    return [null, await fetch(url, { headers: HEADERS })]
+    return [null, await promise]
   } catch (e) {
     return [toError(e), null]
   }
+}
+
+export function get(url: string): Promise<Result<Response>> {
+  return safe(fetch(url, { headers: HEADERS }))
 }

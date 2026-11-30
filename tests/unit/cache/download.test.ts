@@ -40,4 +40,18 @@ describe('downloadFont', () => {
     expect(err).toBeInstanceOf(Error)
     expect(err?.message).toContain('content-type')
   })
+
+  it('returns an error when the body cannot be read', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: { get: () => 'font/woff2' },
+        arrayBuffer: () => Promise.reject(new Error('socket hang up')),
+      }),
+    )
+    const [err] = await downloadFont('https://fonts.gstatic.com/test.woff2')
+    expect(err?.message).toContain('socket hang up')
+  })
 })

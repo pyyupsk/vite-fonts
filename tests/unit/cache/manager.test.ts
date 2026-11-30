@@ -72,6 +72,19 @@ describe('ensureFonts', () => {
     expect(result!.files['inter']).toHaveLength(1)
   })
 
+  it('downloads again when a cached file was deleted', async () => {
+    const { families } = normalize('Inter')
+    await ensureFonts(families, 'google', cacheDir)
+    rmSync(join(cacheDir, 'inter-400-normal-latin.woff2'))
+    fetchMock.mockClear()
+
+    const [, result] = await ensureFonts(families, 'google', cacheDir)
+
+    expect(fontRequests(fetchMock)).toBe(1)
+    expect(result!.report.downloaded).toEqual(['Inter'])
+    expect(readdirSync(cacheDir)).toContain('inter-400-normal-latin.woff2')
+  })
+
   it('downloads again when the family config changes', async () => {
     await ensureFonts(normalize('Inter').families, 'google', cacheDir)
     fetchMock.mockClear()
@@ -123,15 +136,17 @@ describe('ensureFonts', () => {
   })
 
   it('keeps local files of two families apart when they share a file name', async () => {
+    // 'brand' + 'bold-Regular.woff2' and 'brand-bold' + 'Regular.woff2' must not share a cache name.
     const dirs = ['a', 'b'].map((d) => join(cacheDir, '..', `local-${d}-${Date.now()}`))
-    for (const d of dirs) {
+    const paths = [join(dirs[0]!, 'bold-Regular.woff2'), join(dirs[1]!, 'Regular.woff2')]
+    for (const [i, d] of dirs.entries()) {
       mkdirSync(d, { recursive: true })
-      writeFileSync(join(d, 'Regular.woff2'), d)
+      writeFileSync(paths[i]!, d)
     }
     const families = normalize({
       families: {
-        one: { family: 'One', local: [{ path: join(dirs[0]!, 'Regular.woff2'), weight: 400 }] },
-        two: { family: 'Two', local: [{ path: join(dirs[1]!, 'Regular.woff2'), weight: 400 }] },
+        brand: { family: 'One', local: [{ path: paths[0]!, weight: 400 }] },
+        'brand-bold': { family: 'Two', local: [{ path: paths[1]!, weight: 400 }] },
       },
     }).families
 
@@ -140,8 +155,8 @@ describe('ensureFonts', () => {
 
     const read = (key: string) =>
       readFileSync(join(cacheDir, result!.files[key]![0]!.filename), 'utf8')
-    expect(read('one')).toBe(dirs[0])
-    expect(read('two')).toBe(dirs[1])
+    expect(read('brand')).toBe(dirs[0])
+    expect(read('brand-bold')).toBe(dirs[1])
   })
 
   it('reports a missing local file', async () => {

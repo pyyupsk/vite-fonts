@@ -122,4 +122,11 @@ describe('google.resolve errors', () => {
     expect(err).toBeNull()
     expect(requestedUrl(fetchMock, 2)).toContain('fonts.bunny.net/css2?family=Inter:wght@200..900')
   })
+
+  it('returns an error when the CSS body cannot be read', async () => {
+    const res = { ok: true, status: 200, text: () => Promise.reject(new Error('socket hang up')) }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res))
+    const [err] = await google.resolve(family())
+    expect(err?.message).toContain('socket hang up')
+  })
 })

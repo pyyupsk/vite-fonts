@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 
 import { localFileMissingError } from '@/errors/messages'
@@ -27,18 +27,15 @@ function pruneCache(cacheDir: string, manifest: CacheManifest, families: Normali
   }
 }
 
-function familyHash(family: NormalizedFamily, source: FontSource): string {
-  return createHash('sha256')
-    .update(JSON.stringify([source, family]))
-    .digest('hex')
-    .slice(0, 8)
+function shortHash(value: unknown): string {
+  return createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 8)
 }
 
 function localFiles(family: NormalizedFamily): FontFile[] {
   return family.local.map((local) => ({
     url: local.path,
-    // Prefixed with the family key: two families can both use a file named Regular.woff2.
-    filename: `${family.key}-${basename(local.path)}`,
+    // Two families can both use a file named Regular.woff2, so the name carries a hash of key and path.
+    filename: `${shortHash([family.key, local.path])}-${basename(local.path)}`,
     family: family.family,
     weight: local.weight,
     style: local.style ?? 'normal',
@@ -106,8 +103,12 @@ async function syncCache(
   }
 
   for (const family of families) {
-    const hash = familyHash(family, source)
-    if (manifest.families[family.key]?.hash === hash) {
+    const hash = shortHash([source, family])
+    const entry = manifest.families[family.key]
+    if (
+      entry?.hash === hash &&
+      entry.fontFiles.every((f) => existsSync(join(cacheDir, f.filename)))
+    ) {
       report.cached.push(family.family)
       continue
     }
