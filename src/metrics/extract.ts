@@ -13,7 +13,10 @@ export async function extractMetrics(
   files: FontFile[],
   cacheDir: string,
 ): Promise<FontMetrics | null> {
-  const file = files.find((f) => f.weight === 400 && f.style === 'normal') ?? files[0]
+  // Measure the Latin file: other subsets lack a-z, and the width average needs them.
+  const latin = files.filter((f) => f.subset === 'latin')
+  const pool = latin.length > 0 ? latin : files
+  const file = pool.find((f) => f.weight === 400 && f.style === 'normal') ?? pool[0]
   if (!file) return null
 
   let bytes: Uint8Array
@@ -45,7 +48,7 @@ export async function extractMetrics(
   }
 }
 
-// English letter frequency, the same weighting Capsize uses for SYSTEM_METRICS.xWidthAvg.
+// English letter frequency. SYSTEM_METRICS.xWidthAvg uses the same weighting (Arial 904 / 2048).
 const CHAR_FREQUENCY: Record<string, number> = {
   a: 0.0668,
   b: 0.0122,

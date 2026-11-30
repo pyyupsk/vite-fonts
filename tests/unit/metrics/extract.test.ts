@@ -18,7 +18,12 @@ const fakeFont = {
   glyphForCodePoint: (cp: number) => ({ id: 1, advanceWidth: cp === 32 ? 200 : 500 }),
 }
 
-vi.mock('fontkit', () => ({ create: () => fakeFont }))
+// A file that holds the text 'thai' acts as a subset without Latin glyphs.
+const thaiFont = { ...fakeFont, glyphForCodePoint: () => ({ id: 0, advanceWidth: 0 }) }
+
+vi.mock('fontkit', () => ({
+  create: (bytes: Buffer) => (bytes.toString() === 'thai' ? thaiFont : fakeFont),
+}))
 
 const file = {
   url: '',
@@ -52,5 +57,15 @@ describe('extractMetrics category', () => {
 
   it('falls back to sans-serif for unknown families', async () => {
     expect(await categoryOf('Geist')).toBe('sans-serif')
+  })
+})
+
+describe('extractMetrics file choice', () => {
+  it('measures the latin subset when another subset comes first', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'vf-'))
+    const thai = { ...file, filename: 'thai.woff2', subset: 'thai' }
+    writeFileSync(join(dir, thai.filename), 'thai')
+    writeFileSync(join(dir, file.filename), '')
+    expect((await extractMetrics([thai, file], dir))?.xWidthAvg).toBe(446)
   })
 })
