@@ -18,6 +18,14 @@ export async function safe<T>(promise: Promise<T>): Promise<Result<T>> {
   }
 }
 
+export function attempt<T>(fn: () => T): Result<T> {
+  try {
+    return [null, fn()]
+  } catch (e) {
+    return [toError(e), null]
+  }
+}
+
 export function get(url: string): Promise<Result<Response>> {
   return safe(fetch(url, { headers: HEADERS }))
 }

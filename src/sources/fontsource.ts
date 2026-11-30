@@ -1,5 +1,5 @@
 import { fontNotFoundError, networkError, unexpectedResponseError } from '@/errors/messages'
-import { get, safe } from '@/http'
+import { attempt, get, safe } from '@/http'
 import { slug, subsetSlug } from '@/slug'
 import type { FontFile, FontSourceDef, NormalizedFamily } from '@/types'
 
@@ -52,19 +52,6 @@ function buildFontsourceFiles(family: NormalizedFamily, metadata: FontsourceMeta
 
 const NAME = 'Fontsource'
 
-// The API response is untrusted: check the fields that buildFontsourceFiles reads.
-function isFontsourceMetadata(value: unknown): value is FontsourceMetadata {
-  const m = value as Partial<FontsourceMetadata> | null
-  return (
-    typeof m?.id === 'string' &&
-    typeof m.family === 'string' &&
-    typeof m.variants === 'object' &&
-    m.variants !== null &&
-    typeof m.unicodeRange === 'object' &&
-    m.unicodeRange !== null
-  )
-}
-
 export const fontsource: FontSourceDef = {
   name: NAME,
   async resolve(family) {
@@ -77,7 +64,9 @@ export const fontsource: FontSourceDef = {
     if (!res.ok) return [fontNotFoundError(family.family, res.status, NAME), null]
     const [bodyErr, metadata] = await safe(res.json() as Promise<FontsourceMetadata>)
     if (bodyErr) return [networkError(family.family, NAME, bodyErr), null]
-    if (!isFontsourceMetadata(metadata)) return [unexpectedResponseError(family.family, NAME), null]
-    return [null, buildFontsourceFiles(family, metadata)]
+    // The response is untrusted: any shape the builder cannot read is an error.
+    const [shapeErr, files] = attempt(() => buildFontsourceFiles(family, metadata))
+    if (shapeErr) return [unexpectedResponseError(family.family, NAME), null]
+    return [null, files]
   },
 }

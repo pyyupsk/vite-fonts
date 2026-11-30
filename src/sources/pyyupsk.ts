@@ -1,5 +1,5 @@
 import { fontNotFoundError, networkError, unexpectedResponseError } from '@/errors/messages'
-import { get, safe } from '@/http'
+import { attempt, get, safe } from '@/http'
 import { slug } from '@/slug'
 import type { FontFile, FontSourceDef, NormalizedFamily, Result } from '@/types'
 
@@ -105,16 +105,6 @@ function buildPyyupskFiles(
 
 const NAME = 'Fonts by pyyupsk'
 
-// The API response is untrusted: check the fields that buildPyyupskFiles reads.
-function isPyyupskMetadata(value: unknown): value is PyyupskMetadata {
-  const m = value as Partial<PyyupskMetadata> | null
-  return (
-    typeof m?.family?.id === 'string' &&
-    typeof m.family.name === 'string' &&
-    Array.isArray(m.variants)
-  )
-}
-
 export const pyyupsk: FontSourceDef = {
   name: NAME,
   async resolve(family) {
@@ -123,7 +113,9 @@ export const pyyupsk: FontSourceDef = {
     if (!res.ok) return [fontNotFoundError(family.family, res.status, NAME), null]
     const [bodyErr, metadata] = await safe(res.json() as Promise<PyyupskMetadata>)
     if (bodyErr) return [networkError(family.family, NAME, bodyErr), null]
-    if (!isPyyupskMetadata(metadata)) return [unexpectedResponseError(family.family, NAME), null]
-    return buildPyyupskFiles(family, metadata)
+    // The response is untrusted: any shape the builder cannot read is an error.
+    const [shapeErr, result] = attempt(() => buildPyyupskFiles(family, metadata))
+    if (shapeErr) return [unexpectedResponseError(family.family, NAME), null]
+    return result
   },
 }

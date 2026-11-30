@@ -103,4 +103,11 @@ describe('pyyupsk.resolve', () => {
     const [err] = await pyyupsk.resolve(normalize(['Lobster']).families[0]!)
     expect(err?.message).toContain('in an unexpected format')
   })
+
+  it('returns an error for a null variant', async () => {
+    const metadata = { ...STATIC_METADATA, variants: [null] }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => metadata }))
+    const [err] = await pyyupsk.resolve(normalize(['Lobster']).families[0]!)
+    expect(err?.message).toContain('in an unexpected format')
+  })
 })

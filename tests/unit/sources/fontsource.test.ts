@@ -117,4 +117,11 @@ describe('fontsource.resolve', () => {
       'Fontsource sent metadata for "Fira Code" in an unexpected format',
     )
   })
+
+  it('returns an error for a variant without a URL', async () => {
+    const metadata = { ...METADATA, variants: { 400: { normal: { latin: {} } } } }
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => metadata }))
+    const [err] = await fontsource.resolve(family({ weights: [400] }))
+    expect(err?.message).toContain('in an unexpected format')
+  })
 })
