@@ -1,11 +1,12 @@
 import { createReadStream } from 'node:fs'
-import { join } from 'node:path'
+import { join, posix } from 'node:path'
 
 import type { PluginOption } from 'vite'
 
 import { generateCss } from '@/css/generate'
 import type { FontsInput } from '@/types'
 
+import { basePrefix, isRelativeBase } from './hooks/base'
 import { handleBuildStart } from './hooks/build-start'
 import { handleConfigResolved } from './hooks/config-resolved'
 import { handleGenerateBundle } from './hooks/generate-bundle'
@@ -17,6 +18,8 @@ import { handleTransformIndexHtml } from './hooks/transform-html'
 
 export type { PluginState } from './hooks/state'
 
+const CSS_URL_PLACEHOLDER = '__VITE_FONTS_CSS_URL__'
+
 /**
  * Vite plugin that downloads and self-hosts web fonts at build time.
  *
@@ -25,7 +28,6 @@ export type { PluginState } from './hooks/state'
  */
 export function fonts(input: FontsInput): PluginOption {
   const state = createPluginState()
-  let base = '/'
 
   return {
     name: 'vite-fonts',
@@ -38,7 +40,6 @@ export function fonts(input: FontsInput): PluginOption {
 
     configResolved(config) {
       handleConfigResolved(config, input, state)
-      base = config.base
     },
 
     async buildStart() {
@@ -59,10 +60,19 @@ export function fonts(input: FontsInput): PluginOption {
       if (id === RESOLVED_ID) return env === 'client' ? handleLoad(id, state, this, env) : ''
       // generateBundle writes fonts.css at the outDir root, the dev server serves /fonts.css.
       if (id === URL_RESOLVED_ID) {
-        const url = state.command === 'build' ? base + 'fonts.css' : '/fonts.css'
-        return `export default ${JSON.stringify(url)}`
+        if (state.command !== 'build') return `export default '/fonts.css'`
+        // A relative base needs the chunk path, so renderChunk fills in the placeholder.
+        if (isRelativeBase(state.base))
+          return `export default new URL('${CSS_URL_PLACEHOLDER}', import.meta.url).href`
+        return `export default ${JSON.stringify(basePrefix(state.base, '') + 'fonts.css')}`
       }
       return handleLoadMeta(id, state, this, env)
+    },
+
+    renderChunk(code, chunk) {
+      if (!code.includes(CSS_URL_PLACEHOLDER)) return null
+      const href = basePrefix(state.base, posix.dirname(chunk.fileName)) + 'fonts.css'
+      return { code: code.replaceAll(CSS_URL_PLACEHOLDER, href), map: null }
     },
 
     generateBundle(options, bundle) {
@@ -75,7 +85,7 @@ export function fonts(input: FontsInput): PluginOption {
       const envName = this.environment?.name
       if (envName && envName !== 'client') return
       if (state.command !== 'build' || !state.htmlInject || !state.outDir) return
-      injectSnippetIntoHtmlFiles(state.outDir, state.htmlInject)
+      injectSnippetIntoHtmlFiles(state.outDir, state.htmlInject, state.base)
     },
 
     transformIndexHtml() {

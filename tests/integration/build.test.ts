@@ -123,4 +123,8 @@ describe('@pyyupsk/fonts?url', () => {
   it('includes the configured base', async () => {
     expect(await urlFrom('/app/')).toBe('/app/fonts.css')
   })
+
+  it('resolves from the chunk with a relative base', async () => {
+    expect(await urlFrom('./')).toBe('../fonts.css')
+  })
 })

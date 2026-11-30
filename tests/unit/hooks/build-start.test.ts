@@ -51,6 +51,7 @@ describe('handleBuildStart', () => {
       metricsMap: {},
       assetRefIds: {},
       outDir: null,
+      base: '/',
       htmlInject: null,
     }
 
@@ -71,6 +72,7 @@ describe('handleBuildStart', () => {
       metricsMap: {},
       assetRefIds: {},
       outDir: null,
+      base: '/',
       htmlInject: null,
     }
 
