@@ -173,8 +173,11 @@ describe('ensureFonts', () => {
   })
 
   it('returns an error when the cache folder cannot be created', async () => {
-    const [err] = await ensureFonts(normalize('Inter').families, 'google', '/proc/vite-fonts-test')
-    expect(err).toBeInstanceOf(Error)
+    // A path under a regular file fails with ENOTDIR on every system.
+    const file = join(cacheDir, 'not-a-dir')
+    writeFileSync(file, '')
+    const [err] = await ensureFonts(normalize('Inter').families, 'google', join(file, 'fonts'))
+    expect(err?.message).toContain('ENOTDIR')
   })
 
   it('uses the configured source', async () => {
