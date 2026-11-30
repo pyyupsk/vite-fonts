@@ -6,6 +6,7 @@ import type { Font } from 'fontkit'
 
 import type { FontFile } from '@/sources/google'
 
+import categories from './categories.json'
 import type { FontMetrics } from './lookup'
 
 export async function extractMetrics(
@@ -37,7 +38,7 @@ export async function extractMetrics(
       lineGap: font.lineGap,
       unitsPerEm: font.unitsPerEm,
       xWidthAvg: weightedWidthAvg(font) ?? os2?.xAvgCharWidth ?? 0,
-      category: resolveCategory(os2?.sFamilyClass ?? 0, post?.isFixedPitch ?? 0),
+      category: resolveCategory(file.family, os2?.sFamilyClass ?? 0, post?.isFixedPitch ?? 0),
     }
   } catch {
     return null
@@ -85,7 +86,18 @@ function weightedWidthAvg(font: Font): number | null {
   return Math.round(total)
 }
 
-function resolveCategory(sFamilyClass: number, isFixedPitch: number): FontMetrics['category'] {
+const SERIF = new Set(categories.serif.map((f) => f.toLowerCase()))
+const MONOSPACE = new Set(categories.monospace.map((f) => f.toLowerCase()))
+
+function resolveCategory(
+  family: string,
+  sFamilyClass: number,
+  isFixedPitch: number,
+): FontMetrics['category'] {
+  // Many fonts leave sFamilyClass at 0, so the Capsize category comes first.
+  const key = family.toLowerCase()
+  if (MONOSPACE.has(key)) return 'monospace'
+  if (SERIF.has(key)) return 'serif'
   if (isFixedPitch) return 'monospace'
   const classId = sFamilyClass >> 8
   if (

@@ -37,3 +37,20 @@ describe('extractMetrics', () => {
     expect(metrics?.xWidthAvg).toBe(446)
   })
 })
+
+describe('extractMetrics category', () => {
+  async function categoryOf(family: string): Promise<string | undefined> {
+    const dir = mkdtempSync(join(tmpdir(), 'vf-'))
+    writeFileSync(join(dir, file.filename), '')
+    return (await extractMetrics([{ ...file, family }], dir))?.category
+  }
+
+  it('uses the Capsize category when the font has no sFamilyClass', async () => {
+    expect(await categoryOf('Lora')).toBe('serif')
+    expect(await categoryOf('Geist Mono')).toBe('monospace')
+  })
+
+  it('falls back to sans-serif for unknown families', async () => {
+    expect(await categoryOf('Geist')).toBe('sans-serif')
+  })
+})
