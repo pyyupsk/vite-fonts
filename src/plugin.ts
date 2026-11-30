@@ -11,7 +11,7 @@ import { handleConfigResolved } from './hooks/config-resolved'
 import { handleGenerateBundle } from './hooks/generate-bundle'
 import { injectSnippetIntoHtmlFiles } from './hooks/inject-html'
 import { handleLoad, handleLoadMeta } from './hooks/load'
-import { RESOLVED_ID, handleResolveId } from './hooks/resolve-id'
+import { RESOLVED_ID, URL_RESOLVED_ID, handleResolveId } from './hooks/resolve-id'
 import { createPluginState } from './hooks/state'
 import { handleTransformIndexHtml } from './hooks/transform-html'
 
@@ -25,6 +25,7 @@ export type { PluginState } from './hooks/state'
  */
 export function fonts(input: FontsInput): PluginOption {
   const state = createPluginState()
+  let base = '/'
 
   return {
     name: 'vite-fonts',
@@ -37,6 +38,7 @@ export function fonts(input: FontsInput): PluginOption {
 
     configResolved(config) {
       handleConfigResolved(config, input, state)
+      base = config.base
     },
 
     async buildStart() {
@@ -55,6 +57,11 @@ export function fonts(input: FontsInput): PluginOption {
     load(id) {
       const env = this.environment?.name ?? 'client'
       if (id === RESOLVED_ID) return env === 'client' ? handleLoad(id, state, this, env) : ''
+      // generateBundle writes fonts.css at the outDir root, the dev server serves /fonts.css.
+      if (id === URL_RESOLVED_ID) {
+        const url = state.command === 'build' ? base + 'fonts.css' : '/fonts.css'
+        return `export default ${JSON.stringify(url)}`
+      }
       return handleLoadMeta(id, state, this, env)
     },
 

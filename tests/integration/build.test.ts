@@ -91,3 +91,36 @@ describe('vite build integration', () => {
     expect(preloadHrefs(server)).toEqual(preloadHrefs(client))
   })
 })
+
+describe('@pyyupsk/fonts?url', () => {
+  async function urlFrom(base?: string): Promise<string> {
+    const entry = join(tmp, 'url-entry.js')
+    writeFileSync(entry, "import url from '@pyyupsk/fonts?url'\nconsole.log(url)\n")
+    const out = (await build({
+      root: ROOT,
+      base,
+      logLevel: 'silent',
+      cacheDir: join(tmp, 'cache'),
+      plugins: [fonts('Inter')],
+      build: { write: false, outDir: join(tmp, 'url'), rollupOptions: { input: entry } },
+    })) as Rolldown.RolldownOutput
+    const code = out.output.flatMap((o) => (o.type === 'chunk' ? [o.code] : [])).join('\n')
+    return code.match(/["'`]([^"'`]*fonts\.css)["'`]/)?.[1] ?? ''
+  }
+
+  beforeAll(() => {
+    tmp = mkdtempSync(join(tmpdir(), 'vite-fonts-url-'))
+  })
+
+  afterAll(() => {
+    rmSync(tmp, { recursive: true, force: true })
+  })
+
+  it('resolves to /fonts.css with the default base', async () => {
+    expect(await urlFrom()).toBe('/fonts.css')
+  })
+
+  it('includes the configured base', async () => {
+    expect(await urlFrom('/app/')).toBe('/app/fonts.css')
+  })
+})

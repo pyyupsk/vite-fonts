@@ -3,46 +3,24 @@ import { resolve } from 'node:path'
 
 import { entireMetricsCollection } from '@capsizecss/metrics/entireMetricsCollection'
 
-const OUT = resolve(import.meta.dir, '../src/metrics/data.json')
+const OUT = resolve(import.meta.dir, '../src/metrics/categories.json')
 
-interface MetricsEntry {
-  familyName: string
-  category: string
-  capHeight?: number
-  ascent: number
-  descent: number
-  lineGap: number
-  unitsPerEm: number
-  xWidthAvg: number
-}
+const entries = Object.values(entireMetricsCollection) as { familyName: string; category: string }[]
+const familiesIn = (category: string) =>
+  entries
+    .filter((e) => e.category === category)
+    .map((e) => e.familyName)
+    .toSorted((a, b) => a.localeCompare(b))
 
-const result: Record<
-  string,
-  {
-    capHeight: number
-    ascent: number
-    descent: number
-    lineGap: number
-    unitsPerEm: number
-    xWidthAvg: number
-    category: string
-  }
-> = {
-  $schema: 'https://json.schemastore.org/base.json' as unknown as never,
-}
-
-for (const entry of Object.values(entireMetricsCollection) as MetricsEntry[]) {
-  result[entry.familyName] = {
-    capHeight: entry.capHeight ?? 0,
-    ascent: entry.ascent,
-    descent: entry.descent,
-    lineGap: entry.lineGap,
-    unitsPerEm: entry.unitsPerEm,
-    xWidthAvg: entry.xWidthAvg,
-    category: entry.category,
-  }
+// Only serif and monospace: every other category falls back to sans-serif.
+const result = {
+  $schema: 'https://json.schemastore.org/base.json',
+  serif: familiesIn('serif'),
+  monospace: familiesIn('monospace'),
 }
 
 writeFileSync(OUT, JSON.stringify(result, null, 2) + '\n')
 // oxlint-disable-next-line no-console
-console.log(`Wrote ${Object.keys(result).length - 1} font metrics to src/metrics/data.json`)
+console.log(
+  `Wrote ${result.serif.length} serif and ${result.monospace.length} monospace families to src/metrics/categories.json`,
+)
