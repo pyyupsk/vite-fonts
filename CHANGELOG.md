@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.4.2](https://github.com/pyyupsk/vite-fonts/compare/vite-fonts-v0.4.1...vite-fonts-v0.4.2) (2026-11-30)
+
+
+### 🐛 Bug Fixes
+
+* accept TypeScript 6 by dropping the unused typescript peer dependency ([#25](https://github.com/pyyupsk/vite-fonts/issues/25)) ([9b8e030](https://github.com/pyyupsk/vite-fonts/commit/9b8e03043c19f40262c9208008e1e5235b130b93))
+* apply vite base to font, preload and stylesheet URLs ([#29](https://github.com/pyyupsk/vite-fonts/issues/29)) ([d3e092a](https://github.com/pyyupsk/vite-fonts/commit/d3e092ad19cade0df34a1ce9268c49518f823d83)), closes [#28](https://github.com/pyyupsk/vite-fonts/issues/28)
+* download a family again when a cached file is missing ([bb46e08](https://github.com/pyyupsk/vite-fonts/commit/bb46e085ede6a39bc7b22428d0afbaa9cab1e32a))
+* end the fallback stack with the generic family of the font category, and only once ([#24](https://github.com/pyyupsk/vite-fonts/issues/24)) ([9b8e030](https://github.com/pyyupsk/vite-fonts/commit/9b8e03043c19f40262c9208008e1e5235b130b93))
+* fail the build instead of writing a bare file name when a cached font file cannot be read ([bb46e08](https://github.com/pyyupsk/vite-fonts/commit/bb46e085ede6a39bc7b22428d0afbaa9cab1e32a))
+* generated client.d.ts lists weights with commas so it compiles ([bb46e08](https://github.com/pyyupsk/vite-fonts/commit/bb46e085ede6a39bc7b22428d0afbaa9cab1e32a))
+* inject 'manual' and false no longer add links to built HTML or through the Astro middleware ([bb46e08](https://github.com/pyyupsk/vite-fonts/commit/bb46e085ede6a39bc7b22428d0afbaa9cab1e32a))
+* keep local files of families with the same file name apart in the cache ([bb46e08](https://github.com/pyyupsk/vite-fonts/commit/bb46e085ede6a39bc7b22428d0afbaa9cab1e32a))
+* measure fallback metrics from the latin subset file ([9b8e030](https://github.com/pyyupsk/vite-fonts/commit/9b8e03043c19f40262c9208008e1e5235b130b93))
+* measure the web font width the same way as the system fonts, so size-adjust matches ([#22](https://github.com/pyyupsk/vite-fonts/issues/22)) ([9b8e030](https://github.com/pyyupsk/vite-fonts/commit/9b8e03043c19f40262c9208008e1e5235b130b93))
+* name the configured source in font errors ([bb46e08](https://github.com/pyyupsk/vite-fonts/commit/bb46e085ede6a39bc7b22428d0afbaa9cab1e32a))
+* resolve @pyyupsk/fonts?url to the fonts.css URL ([#23](https://github.com/pyyupsk/vite-fonts/issues/23)) ([9b8e030](https://github.com/pyyupsk/vite-fonts/commit/9b8e03043c19f40262c9208008e1e5235b130b93))
+* retry Bunny variable fonts with the weight range from metadata ([bb46e08](https://github.com/pyyupsk/vite-fonts/commit/bb46e085ede6a39bc7b22428d0afbaa9cab1e32a))
+* return an error for failed body reads and unexpected source metadata ([bb46e08](https://github.com/pyyupsk/vite-fonts/commit/bb46e085ede6a39bc7b22428d0afbaa9cab1e32a))
+* skip the fallback family when adjustFontFallback names an unknown font ([bb46e08](https://github.com/pyyupsk/vite-fonts/commit/bb46e085ede6a39bc7b22428d0afbaa9cab1e32a))
+* take the serif and monospace category from Capsize data ([9b8e030](https://github.com/pyyupsk/vite-fonts/commit/9b8e03043c19f40262c9208008e1e5235b130b93))
+* top-level preload list selects the families to preload ([bb46e08](https://github.com/pyyupsk/vite-fonts/commit/bb46e085ede6a39bc7b22428d0afbaa9cab1e32a))
+
+
+### ♻️ Refactors
+
+* untangle sources, cache, virtual modules and html injection ([bb46e08](https://github.com/pyyupsk/vite-fonts/commit/bb46e085ede6a39bc7b22428d0afbaa9cab1e32a))
+
 ## [0.4.1](https://github.com/pyyupsk/vite-fonts/compare/vite-fonts-v0.4.0...vite-fonts-v0.4.1) (2026-10-19)
 
 ### 🐛 Bug Fixes
