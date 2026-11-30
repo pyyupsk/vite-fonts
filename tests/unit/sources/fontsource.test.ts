@@ -109,4 +109,12 @@ describe('fontsource.resolve', () => {
     const [err] = await fontsource.resolve(family({ weights: [400] }))
     expect(err?.message).toContain('Unexpected token <')
   })
+
+  it('returns an error for JSON metadata in another shape', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }))
+    const [err] = await fontsource.resolve(family({ weights: [400] }))
+    expect(err?.message).toContain(
+      'Fontsource sent metadata for "Fira Code" in an unexpected format',
+    )
+  })
 })

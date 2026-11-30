@@ -43,3 +43,7 @@ export function stateNotInitializedError(): Error {
       `  configResolved must run before buildStart.`,
   )
 }
+
+export function unexpectedResponseError(family: string, source: string): Error {
+  return new Error(`[vite-fonts] ${source} sent metadata for "${family}" in an unexpected format.`)
+}
