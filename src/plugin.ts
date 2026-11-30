@@ -11,7 +11,7 @@ import { handleConfigResolved } from './hooks/config-resolved'
 import { handleGenerateBundle } from './hooks/generate-bundle'
 import { injectSnippetIntoHtmlFiles } from './hooks/inject-html'
 import { handleLoad, handleLoadMeta } from './hooks/load'
-import { RESOLVED_ID, handleResolveId } from './hooks/resolve-id'
+import { RESOLVED_ID, URL_RESOLVED_ID, handleResolveId } from './hooks/resolve-id'
 import { createPluginState } from './hooks/state'
 import { handleTransformIndexHtml } from './hooks/transform-html'
 
@@ -55,6 +55,8 @@ export function fonts(input: FontsInput): PluginOption {
     load(id) {
       const env = this.environment?.name ?? 'client'
       if (id === RESOLVED_ID) return env === 'client' ? handleLoad(id, state, this, env) : ''
+      // generateBundle writes fonts.css at the outDir root, the dev server serves /fonts.css.
+      if (id === URL_RESOLVED_ID) return `export default '/fonts.css'`
       return handleLoadMeta(id, state, this, env)
     },
 

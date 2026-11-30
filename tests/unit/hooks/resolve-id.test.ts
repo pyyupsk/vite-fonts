@@ -4,6 +4,8 @@ import {
   META_RESOLVED_ID,
   META_VIRTUAL_ID,
   RESOLVED_ID,
+  URL_RESOLVED_ID,
+  URL_VIRTUAL_ID,
   VIRTUAL_ID,
   handleResolveId,
 } from '@/hooks/resolve-id'
@@ -15,6 +17,10 @@ describe('handleResolveId', () => {
 
   it('resolves meta virtual id', () => {
     expect(handleResolveId(META_VIRTUAL_ID)).toBe(META_RESOLVED_ID)
+  })
+
+  it('resolves ?url virtual id', () => {
+    expect(handleResolveId(URL_VIRTUAL_ID)).toBe(URL_RESOLVED_ID)
   })
 
   it('returns undefined for unrelated ids', () => {
