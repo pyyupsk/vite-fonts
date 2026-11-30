@@ -36,12 +36,53 @@ export async function extractMetrics(
       descent: font.descent,
       lineGap: font.lineGap,
       unitsPerEm: font.unitsPerEm,
-      xWidthAvg: os2?.xAvgCharWidth ?? 0,
+      xWidthAvg: weightedWidthAvg(font) ?? os2?.xAvgCharWidth ?? 0,
       category: resolveCategory(os2?.sFamilyClass ?? 0, post?.isFixedPitch ?? 0),
     }
   } catch {
     return null
   }
+}
+
+// English letter frequency, the same weighting Capsize uses for SYSTEM_METRICS.xWidthAvg.
+const CHAR_FREQUENCY: Record<string, number> = {
+  a: 0.0668,
+  b: 0.0122,
+  c: 0.0228,
+  d: 0.0348,
+  e: 0.1039,
+  f: 0.0182,
+  g: 0.0165,
+  h: 0.0499,
+  i: 0.057,
+  j: 0.0013,
+  k: 0.0063,
+  l: 0.0329,
+  m: 0.0197,
+  n: 0.0552,
+  o: 0.0614,
+  p: 0.0158,
+  q: 0.0008,
+  r: 0.049,
+  s: 0.0518,
+  t: 0.0741,
+  u: 0.0226,
+  v: 0.008,
+  w: 0.0193,
+  x: 0.0012,
+  y: 0.0162,
+  z: 0.0006,
+  ' ': 0.1818,
+}
+
+function weightedWidthAvg(font: Font): number | null {
+  let total = 0
+  for (const [char, freq] of Object.entries(CHAR_FREQUENCY)) {
+    const glyph = font.glyphForCodePoint(char.codePointAt(0)!)
+    if (!glyph?.id) return null
+    total += glyph.advanceWidth * freq
+  }
+  return Math.round(total)
 }
 
 function resolveCategory(sFamilyClass: number, isFixedPitch: number): FontMetrics['category'] {
