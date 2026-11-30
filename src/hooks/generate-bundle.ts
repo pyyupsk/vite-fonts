@@ -26,7 +26,8 @@ export function handleGenerateBundle(
   // 1. Emit WOFF2 font files as assets
   const assetMap: Record<string, string> = {}
   for (const [filename, refId] of Object.entries(emitFontAssets(state, this, 'client'))) {
-    assetMap[filename] = '/' + this.getFileName(refId)
+    // Relative to fonts.css at the outDir root, so the URL works for every base.
+    assetMap[filename] = this.getFileName(refId)
   }
 
   // 2. Generate fonts CSS with resolved asset paths
@@ -38,7 +39,7 @@ export function handleGenerateBundle(
     writeFileSync(join(outDir, cssFinalName), css)
   }
 
-  // 4. Build HTML inject snippet — stored for closeBundle to apply to HTML files on disk
+  // 4. Build HTML inject snippet with outDir-relative hrefs. closeBundle adds the base per HTML file.
   const preloadTags = state.config.families
     .flatMap((family) =>
       selectPreloadFiles(family, state.filesMap[family.key] ?? []).map((file) => {
@@ -48,7 +49,7 @@ export function handleGenerateBundle(
     )
     .join('\n')
 
-  const stylesheetTag = `    <link rel="stylesheet" href="/${cssFinalName}">`
+  const stylesheetTag = `    <link rel="stylesheet" href="${cssFinalName}">`
 
   state.htmlInject = [preloadTags, stylesheetTag].filter(Boolean).join('\n')
 }

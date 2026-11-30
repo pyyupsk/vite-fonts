@@ -1,9 +1,11 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import type { Dirent } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join, relative, sep } from 'node:path'
 
 import type { FontFile } from '@/sources/google'
 import type { NormalizedFamily } from '@/types'
+
+import { basePrefix } from './base'
 
 type Preloadable = Pick<FontFile, 'weight' | 'subset'>
 
@@ -120,14 +122,17 @@ export function injectIntoHtml(html: string, preloadTags: string, stylesheetTag:
   return out
 }
 
-export function injectSnippetIntoHtmlFiles(outDir: string, snippet: string): void {
-  const lines = snippet
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean)
-  const preloads = lines.filter((l) => l.includes('rel="preload"'))
-  const sheet = lines.find((l) => l.includes('rel="stylesheet"')) ?? ''
+/** `snippet` holds outDir-relative hrefs. Each HTML file gets them with the `base` prefix for its directory. */
+export function injectSnippetIntoHtmlFiles(outDir: string, snippet: string, base: string): void {
   for (const file of collectHtmlFiles(outDir)) {
+    const fromDir = relative(outDir, dirname(file)).split(sep).join('/')
+    const lines = snippet
+      .replaceAll('href="', `href="${basePrefix(base, fromDir)}`)
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+    const preloads = lines.filter((l) => l.includes('rel="preload"'))
+    const sheet = lines.find((l) => l.includes('rel="stylesheet"')) ?? ''
     const html = readFileSync(file, 'utf8')
     const next = injectIntoHtml(html, preloads.join('\n'), sheet)
     if (next !== html) writeFileSync(file, next)

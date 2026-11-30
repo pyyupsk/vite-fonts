@@ -8,6 +8,8 @@ export interface PluginState {
   cacheDir: string | null
   root: string | null
   outDir: string | null
+  /** Vite `base`. */
+  base: string
   command: 'serve' | 'build'
   filesMap: Record<string, FontFile[]>
   metricsMap: Record<string, FontMetrics>
@@ -21,6 +23,7 @@ export function createPluginState(): PluginState {
     cacheDir: null,
     root: null,
     outDir: null,
+    base: '/',
     command: 'serve',
     filesMap: {},
     metricsMap: {},

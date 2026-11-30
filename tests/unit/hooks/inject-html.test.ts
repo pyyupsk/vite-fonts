@@ -187,16 +187,31 @@ describe('injectIntoHtml', () => {
 })
 
 describe('injectSnippetIntoHtmlFiles', () => {
-  it('patches nested html files recursively', () => {
-    const snippet = [
-      '    <link rel="preload" as="font" type="font/woff2" href="/_astro/a.woff2" crossorigin>',
-      '    <link rel="stylesheet" href="/fonts.css">',
-    ].join('\n')
-    injectSnippetIntoHtmlFiles(dir, snippet)
+  const snippet = [
+    '    <link rel="preload" as="font" type="font/woff2" href="assets/a.woff2" crossorigin>',
+    '    <link rel="stylesheet" href="fonts.css">',
+  ].join('\n')
+  const read = (...p: string[]) => readFileSync(join(dir, ...p), 'utf8')
+
+  it('patches nested html files recursively with an absolute base', () => {
+    injectSnippetIntoHtmlFiles(dir, snippet, '/')
     for (const f of collectHtmlFiles(dir)) {
       const html = readFileSync(f, 'utf8')
-      expect(html).toContain('rel="preload"')
-      expect(html).toContain('/fonts.css')
+      expect(html).toContain('href="/assets/a.woff2"')
+      expect(html).toContain('href="/fonts.css"')
     }
+  })
+
+  it('prefixes a subpath base', () => {
+    injectSnippetIntoHtmlFiles(dir, snippet, '/app/')
+    expect(read('writings', 'post.html')).toContain('href="/app/fonts.css"')
+    expect(read('writings', 'post.html')).toContain('href="/app/assets/a.woff2"')
+  })
+
+  it('writes paths relative to each html file with a relative base', () => {
+    injectSnippetIntoHtmlFiles(dir, snippet, './')
+    expect(read('index.html')).toContain('href="./fonts.css"')
+    expect(read('writings', 'post.html')).toContain('href="../fonts.css"')
+    expect(read('writings', 'post.html')).toContain('href="../assets/a.woff2"')
   })
 })

@@ -35,6 +35,7 @@ function makeState(command: 'serve' | 'build' = 'serve'): PluginState {
     metricsMap: {},
     assetRefIds: {},
     outDir: null,
+    base: '/',
     htmlInject: null,
   }
 }

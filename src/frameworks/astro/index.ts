@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import type { AstroIntegration } from 'astro'
 
 import { normalize } from '@/config/normalize'
+import { basePrefix } from '@/hooks/base'
 import {
   buildPreloadTags,
   collectHtmlFiles,
@@ -17,7 +18,6 @@ import { fonts as fontsPlugin } from '../../index'
 import type { FontsInput } from '../../types'
 
 const CSS_FILENAME = 'fonts.css'
-const STYLESHEET_TAG = `    <link rel="stylesheet" href="/${CSS_FILENAME}">`
 
 function findFontsCss(outDir: string): string | null {
   const direct = join(outDir, CSS_FILENAME)
@@ -38,17 +38,21 @@ function findFontsCss(outDir: string): string | null {
   return null
 }
 
-function injectPreloads(outDir: string, input: FontsInput): void {
+function injectPreloads(outDir: string, input: FontsInput, base: string): void {
   const config = normalize(input)
   if (config.inject !== 'auto') return
 
   const cssPath = findFontsCss(outDir)
   if (!cssPath) return
   const css = readFileSync(cssPath, 'utf8')
-  const preloadTags = buildPreloadTags(preloadHrefsFromCss(css, config.families))
+  // fonts.css URLs are relative to fonts.css at the site root.
+  const prefix = basePrefix(base, '')
+  const hrefs = preloadHrefsFromCss(css, config.families).map((href) => prefix + href)
+  const preloadTags = buildPreloadTags(hrefs)
+  const stylesheetTag = `    <link rel="stylesheet" href="${prefix}${CSS_FILENAME}">`
   for (const file of collectHtmlFiles(outDir)) {
     const html = readFileSync(file, 'utf8')
-    const next = injectIntoHtml(html, preloadTags, STYLESHEET_TAG)
+    const next = injectIntoHtml(html, preloadTags, stylesheetTag)
     if (next !== html) writeFileSync(file, next)
   }
 }
@@ -60,10 +64,12 @@ function injectPreloads(outDir: string, input: FontsInput): void {
  * @returns Astro integration to pass to `integrations` in your Astro config.
  */
 export function fonts(input: FontsInput): AstroIntegration {
+  let base = '/'
   return {
     name: 'vite-fonts-astro',
     hooks: {
-      'astro:config:setup': ({ updateConfig, addMiddleware }) => {
+      'astro:config:setup': ({ config, updateConfig, addMiddleware }) => {
+        base = config.base
         updateConfig({ vite: { plugins: [fontsPlugin(input) as any] } })
         addMiddleware({
           entrypoint: '@pyyupsk/vite-fonts/astro/middleware',
@@ -71,7 +77,7 @@ export function fonts(input: FontsInput): AstroIntegration {
         })
       },
       'astro:build:done': ({ dir }) => {
-        injectPreloads(fileURLToPath(dir), input)
+        injectPreloads(fileURLToPath(dir), input, base)
       },
     },
   }

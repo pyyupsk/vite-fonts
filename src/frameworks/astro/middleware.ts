@@ -17,9 +17,8 @@ export async function onRequest(
   const html = await response.text()
   if (html.includes('/fonts.css')) return new Response(html, response)
 
-  const modified = html.replace(
-    '</head>',
-    '  <link rel="stylesheet" href="/fonts.css" />\n  </head>',
-  )
+  const base = import.meta.env.BASE_URL ?? '/'
+  const href = (base.endsWith('/') ? base : base + '/') + 'fonts.css'
+  const modified = html.replace('</head>', `  <link rel="stylesheet" href="${href}" />\n  </head>`)
   return new Response(modified, response)
 }

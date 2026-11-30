@@ -35,6 +35,7 @@ function makeState(overrides: Partial<PluginState> = {}): PluginState {
     metricsMap: {},
     assetRefIds: {},
     outDir: null,
+    base: '/',
     htmlInject: null,
     ...overrides,
   }
