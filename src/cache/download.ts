@@ -1,7 +1,7 @@
 import { get, safe } from '@/http'
 import type { Result } from '@/types'
 
-const ALLOWED_CONTENT_TYPES = ['font/woff2', 'application/octet-stream', 'application/font-woff2']
+const WOFF2_SIGNATURE = 'wOF2'
 
 export async function downloadFont(url: string): Promise<Result<Uint8Array>> {
   const [err, res] = await get(url)
@@ -11,15 +11,15 @@ export async function downloadFont(url: string): Promise<Result<Uint8Array>> {
     return [new Error(`Failed to download font: HTTP ${res.status} for ${url}`), null]
   }
 
-  const contentType = res.headers.get('content-type') ?? ''
-  if (!ALLOWED_CONTENT_TYPES.some((t) => contentType.includes(t))) {
-    return [
-      new Error(`Unexpected content-type "${contentType}" for ${url}. Expected woff2 font.`),
-      null,
-    ]
-  }
-
   const [bodyErr, body] = await safe(res.arrayBuffer())
   if (bodyErr) return [bodyErr, null]
-  return [null, new Uint8Array(body)]
+
+  // Google Fonts sometimes labels a font as text/html, so only the bytes tell what it is
+  const bytes = new Uint8Array(body)
+  if (new TextDecoder().decode(bytes.subarray(0, 4)) !== WOFF2_SIGNATURE) {
+    const contentType = res.headers.get('content-type') ?? ''
+    return [new Error(`Expected a woff2 font from ${url}, got "${contentType}"`), null]
+  }
+
+  return [null, bytes]
 }

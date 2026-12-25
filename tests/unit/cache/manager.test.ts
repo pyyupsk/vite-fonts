@@ -25,7 +25,7 @@ function fakeNetwork(css = MOCK_CSS) {
           ok: true,
           status: 200,
           headers: new Headers({ 'content-type': 'font/woff2' }),
-          arrayBuffer: async () => new Uint8Array([0, 1, 2]).buffer,
+          arrayBuffer: async () => new TextEncoder().encode('wOF2').buffer,
         }
       : { ok: true, status: 200, text: async () => css },
   )

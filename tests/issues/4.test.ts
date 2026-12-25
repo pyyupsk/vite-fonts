@@ -42,7 +42,7 @@ const network = async (url: string) =>
         ok: true,
         status: 200,
         headers: new Headers({ 'content-type': 'font/woff2' }),
-        arrayBuffer: async () => new ArrayBuffer(3),
+        arrayBuffer: async () => new TextEncoder().encode('wOF2').buffer,
       }
     : { ok: true, status: 200, text: async () => MOCK_CSS }
 
