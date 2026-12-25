@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { downloadFont } from '@/cache/download'
 
+const woff2 = new TextEncoder().encode('wOF2 and the rest')
+
 function mockFetch(status: number, body: Uint8Array, contentType = 'font/woff2') {
   vi.stubGlobal(
     'fetch',
@@ -18,13 +20,19 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('downloadFont', () => {
   it('returns bytes on success', async () => {
-    const bytes = new Uint8Array([1, 2, 3])
-    mockFetch(200, bytes)
+    mockFetch(200, woff2)
 
     const [err, data] = await downloadFont('https://fonts.gstatic.com/test.woff2')
     expect(err).toBeNull()
-    expect(data).toBeInstanceOf(Uint8Array)
-    expect(data).toHaveLength(3)
+    expect(data).toEqual(woff2)
+  })
+
+  it('accepts a font that the server labels as HTML', async () => {
+    mockFetch(200, woff2, 'text/html; charset=utf-8')
+
+    const [err, data] = await downloadFont('https://fonts.gstatic.com/test.woff2')
+    expect(err).toBeNull()
+    expect(data).toEqual(woff2)
   })
 
   it('returns error on non-200', async () => {
@@ -34,11 +42,11 @@ describe('downloadFont', () => {
     expect(err?.message).toContain('404')
   })
 
-  it('returns error on wrong content-type', async () => {
-    mockFetch(200, new Uint8Array([1, 2, 3]), 'text/html')
+  it.each(['<!doctype html>', 'wOF', ''])('returns error when the body is "%s"', async (body) => {
+    mockFetch(200, new TextEncoder().encode(body))
     const [err] = await downloadFont('https://fonts.gstatic.com/test.woff2')
     expect(err).toBeInstanceOf(Error)
-    expect(err?.message).toContain('content-type')
+    expect(err?.message).toContain('Expected a woff2 font')
   })
 
   it('returns an error when the body cannot be read', async () => {
