@@ -59,7 +59,7 @@
   "dependencies": {
     "citty": "^0.2.2",
     "consola": "^3.4.2",
-    "fontkit": "^2.0.4"
+    "fontkit": "^3.1.1"
   },
   "devDependencies": {
     "@capsizecss/metrics": "^4.0.0",
@@ -67,7 +67,6 @@
     "@commitlint/config-conventional": "^21.0.2",
     "@pyyupsk/nit": "^0.3.0",
     "@types/bun": "latest",
-    "@types/fontkit": "^2.0.9",
     "astro": "^7.2.8",
     "oxfmt": "^0.54.0",
     "oxlint": "^1.69.0",
