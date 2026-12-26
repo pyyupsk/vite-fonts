@@ -1,19 +1,28 @@
 # @pyyupsk/vite-fonts
 
-Downloads and self-hosts web fonts at build time — no runtime CDN calls, no CLS, no manual `@font-face`.
+[![npm](https://img.shields.io/npm/v/@pyyupsk/vite-fonts)](https://www.npmjs.com/package/@pyyupsk/vite-fonts)
+[![CI](https://github.com/pyyupsk/vite-fonts/actions/workflows/ci.yml/badge.svg)](https://github.com/pyyupsk/vite-fonts/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/pyyupsk/vite-fonts)](https://github.com/pyyupsk/vite-fonts/blob/main/LICENSE)
+
+A Vite plugin that downloads and self-hosts web fonts at build time.
+
+[📦 Examples](https://github.com/pyyupsk/vite-fonts/tree/main/examples) · [📝 Changelog](https://github.com/pyyupsk/vite-fonts/blob/main/CHANGELOG.md) · [🐛 Issues](https://github.com/pyyupsk/vite-fonts/issues)
 
 ## Features
 
-- Self-hosts fonts from Google Fonts, Bunny Fonts, Fontsource, or [fonts.fasu.dev](https://fonts.fasu.dev) (downloaded at build time, served from your output)
-- Generates `@font-face` CSS with `size-adjust` fallback metrics to eliminate CLS
-- Injects `<link rel="preload">` tags automatically
-- CSS variable per family — syncs with Tailwind v4 `@theme` automatically
-- Type-safe `@pyyupsk/fonts/meta` module with autocomplete on family keys
-- Caches font files in `node_modules/.cache/vite-fonts/` (no redownload on second run)
+- 🏠 Serves the fonts from your own site, so visitors never call a font CDN
+- 🔤 Google Fonts, Bunny Fonts, Fontsource, [fonts.fasu.dev](https://fonts.fasu.dev) and local files
+- ⚡ Adds the stylesheet and preload links to your HTML
+- 🚀 Astro integration for dev, static builds and SSR, with preloads that each page can choose
+- 📐 Optional fallback fonts with matching metrics, so text moves less when the font loads
+- 🎨 One CSS variable for each family, ready for Tailwind CSS v4
+- 💾 Downloads a font once, then builds from the cache
 
 ## Install
 
-```bash
+You need Vite 5 or later. The Astro integration needs Astro 3.5 or later.
+
+```sh
 bun add -D @pyyupsk/vite-fonts
 ```
 
@@ -31,9 +40,12 @@ export default defineConfig({
 })
 ```
 
-```ts
-// vite-env.d.ts
-/// <reference types="@pyyupsk/vite-fonts/client" />
+Then use the CSS variable:
+
+```css
+body {
+  font-family: var(--font-inter);
+}
 ```
 
 ### Astro
@@ -48,7 +60,7 @@ export default defineConfig({
 })
 ```
 
-Every page links the stylesheet and preloads the fonts that the `preload` option selects. This works in dev, in static builds and in SSR. If a page needs other preloads, set `Astro.locals.fontPreloads` in the page or its layout:
+Every page preloads the fonts that the `preload` option selects. If a page needs a different set, choose it in the page or its layout:
 
 ```astro
 ---
@@ -58,21 +70,21 @@ Astro.locals.fontPreloads = preloads.filter((p) => p.subset === 'latin')
 ---
 ```
 
-Set it to `[]` to preload nothing. If a page already has a preload link for one of these fonts, the integration adds no other preloads to it, unless the page sets `fontPreloads`. With `inject: 'manual'` or `inject: false`, the integration adds no links, so `fontPreloads` has no effect.
+Use `[]` to preload nothing. If a page already has its own preload link for one of these fonts, the integration does not add more, unless the page sets `fontPreloads`.
 
-### SSR frameworks
+### Other SSR frameworks
 
-Frameworks such as TanStack Start, React Router and SvelteKit render HTML at request time. The plugin cannot add preload tags to that HTML. Render them in your document head from `@pyyupsk/fonts/meta`. Example for TanStack Start:
+TanStack Start, React Router and SvelteKit render HTML at request time, so the plugin cannot add links to it. Add them in your document head. For example, in TanStack Start:
 
 ```tsx
 // src/routes/__root.tsx
 import '@pyyupsk/fonts'
-import * as fonts from '@pyyupsk/fonts/meta'
+import { preloads } from '@pyyupsk/fonts/meta'
 import { createRootRoute } from '@tanstack/react-router'
 
 export const Route = createRootRoute({
   head: () => ({
-    links: fonts.preloads.map((p) => ({
+    links: preloads.map((p) => ({
       rel: 'preload',
       as: 'font',
       crossOrigin: 'anonymous',
@@ -83,148 +95,147 @@ export const Route = createRootRoute({
 })
 ```
 
+### Tailwind CSS v4
+
+If you name a family `sans`, `serif` or `mono`, the `font-sans`, `font-serif` and `font-mono` classes use it. For any other name, add the variable to your theme:
+
+```css
+@import 'tailwindcss';
+
+@theme inline {
+  --font-brand: var(--font-brand);
+}
+```
+
+Now `font-brand` works too.
+
 ## Configuration
 
-Three input shapes, escalating in specificity.
-
-**Layer 1 — string or array (90% case)**
+Pass one name, a list of names or an object:
 
 ```ts
 fonts('Inter')
-fonts(['Inter', 'JetBrains Mono'])
-fonts(['Inter:variable', 'JetBrains Mono']) // :variable suffix → variable font
-```
-
-**Layer 2 — object with array families**
-
-```ts
+fonts(['Inter', 'JetBrains Mono:variable']) // :variable downloads the variable font
 fonts({
-  display: 'optional',
-  preload: ['Inter'],
-  families: ['Inter', 'JetBrains Mono'],
-})
-```
-
-**Layer 3 — full family map**
-
-```ts
-fonts({
-  source: 'google', // 'google' | 'bunny' | 'fontsource' | 'pyyupsk'
-  inject: 'auto', // 'auto' | 'manual' | false
-
+  source: 'google',
+  display: 'swap',
   families: {
     sans: {
       family: 'Inter',
-      weights: [400, 500, 700],
+      weights: [400, 700],
       styles: ['normal', 'italic'],
-      variable: '--font-sans',
-      fallback: ['system-ui', 'sans-serif'],
-      adjustFontFallback: true, // size-adjust metrics → zero CLS
-      preload: true,
+      fallback: ['system-ui'],
+      adjustFontFallback: true,
     },
-    mono: {
-      family: 'JetBrains Mono',
-      weights: ['variable'],
-      axes: ['wght', 'slnt'],
-      variable: '--font-mono',
-      adjustFontFallback: 'Courier New',
-    },
+    mono: { family: 'JetBrains Mono', weights: ['variable'] },
     brand: {
       family: 'Satoshi',
-      local: [{ path: './fonts/Satoshi[wght].woff2', weight: '100 900', style: 'normal' }],
-      variable: '--font-brand',
+      local: [{ path: './fonts/Satoshi.woff2', weight: '300 900' }],
     },
   },
 })
 ```
 
-### `FamilyConfig` options
+The key of each family names its CSS variable, so `sans` becomes `--font-sans`.
 
-| Option               | Type                       | Default           | Description                                                                                                                    |
-| -------------------- | -------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `family`             | `string`                   | —                 | Font name (required in map form)                                                                                               |
-| `weights`            | `(number \| 'variable')[]` | `[400, 500, 700]` | Weights to download                                                                                                            |
-| `styles`             | `('normal' \| 'italic')[]` | `['normal']`      | Font styles                                                                                                                    |
-| `subsets`            | `string[]`                 | `['latin']`       | Unicode subsets                                                                                                                |
-| `display`            | `FontDisplay`              | `'swap'`          | `font-display` value                                                                                                           |
-| `axes`               | `string[]`                 | `[]`              | Variable font axes beyond `wght`                                                                                               |
-| `variable`           | `string`                   | auto-derived      | CSS variable name, e.g. `--font-sans`                                                                                          |
-| `fallback`           | `string[]`                 | auto by category  | Fallback font stack                                                                                                            |
-| `adjustFontFallback` | `boolean \| string`        | `false`           | Generate `size-adjust` metrics to reduce CLS                                                                                   |
-| `preload`            | `boolean \| number[]`      | `true`            | Preload weight 400 (or the first file) of each subset, or the listed weights. A variable file covers every weight in its range |
-| `local`              | `LocalFontFile[]`          | `[]`              | Local font files (bypasses remote source)                                                                                      |
+### Options
 
-## Virtual module
+| Option     | Default     | Description                                                                           |
+| ---------- | ----------- | ------------------------------------------------------------------------------------- |
+| `families` | required    | A list of names, or an object with one entry for each family                          |
+| `source`   | `'google'`  | `'google'`, `'bunny'`, `'fontsource'` or `'pyyupsk'` (fonts.fasu.dev)                 |
+| `inject`   | `'auto'`    | `'auto'` adds the links to your HTML. `'manual'` and `false` leave your HTML as it is |
+| `preload`  | `true`      | `true`, `false` or a list of family names to preload. A family can set its own        |
+| `subsets`  | `['latin']` | Subsets for every family. A family can set its own                                    |
+| `display`  | `'swap'`    | `font-display` for every family. A family can set its own                             |
+
+### Family options
+
+| Option               | Default           | Description                                                                                                  |
+| -------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------ |
+| `family`             | required          | Font name                                                                                                    |
+| `weights`            | `[400, 500, 700]` | Weights to download, or `['variable']`                                                                       |
+| `styles`             | `['normal']`      | `'normal'`, `'italic'` or both                                                                               |
+| `subsets`            | `['latin']`       | Subsets to download, such as `'thai'`                                                                        |
+| `display`            | `'swap'`          | `font-display` value                                                                                         |
+| `axes`               | `[]`              | Variable font axes other than `wght`                                                                         |
+| `variable`           | from the key      | CSS variable name, such as `--font-sans`                                                                     |
+| `fallback`           | `[]`              | Fonts to try next. The generic family, such as `sans-serif`, always comes last                               |
+| `adjustFontFallback` | `false`           | `true` adds a fallback with matching metrics. Or name one: `'Arial'`, `'Times New Roman'` or `'Courier New'` |
+| `preload`            | `true`            | `true` preloads weight 400 of each subset, or its first file. A list preloads those weights                  |
+| `local`              | `[]`              | Your own woff2 files, in place of a download. Paths start at the folder where you run Vite                   |
+
+## Virtual modules
+
+| Import                | What you get                                                             |
+| --------------------- | ------------------------------------------------------------------------ |
+| `@pyyupsk/fonts`      | The CSS. Import it yourself when you use `inject: 'manual'`              |
+| `@pyyupsk/fonts?url`  | The URL of `fonts.css`                                                   |
+| `@pyyupsk/fonts/meta` | `fonts`, with the details of each family, and `preloads` for all of them |
 
 ```ts
-// inject: 'manual' — import CSS manually
-import '@pyyupsk/fonts'
+import { fonts, preloads } from '@pyyupsk/fonts/meta'
 
-// metadata — family keys, CSS variables, weights
-import { fonts } from '@pyyupsk/fonts/meta'
-fonts.sans.family // "Inter"
-fonts.sans.variable // "--font-sans"
-fonts.sans.cssVar // "var(--font-sans)"
-fonts.sans.weights // [400, 500, 700]
-fonts.sans.preloads // [{ href: "/assets/inter-400-normal-<hash>.woff2", type: "font/woff2", weights: [400], subset: "latin" }]
+fonts.sans.family // 'Inter'
+fonts.sans.cssVar // 'var(--font-sans)'
+fonts.sans.preloads // the preloads of this family only
+
+preloads[0]
+// {
+//   href: '/assets/inter-400-normal-latin-<hash>.woff2',
+//   type: 'font/woff2',
+//   weights: [400],
+//   subset: 'latin',
+// }
 ```
 
-`preloads` lists the files that the `preload` option selects. In a build, each `href` is the final hashed asset URL. In dev, it is `/__fonts/<file>`. The `preloads` export combines the files of all families.
+`weights` is a list because several weights can share one file. A variable font has one range, such as `['100 900']`.
 
-Use `weights` and `subset` to choose the files that a page needs. For example, this code leaves out files that hold only weight 600 for Thai:
+For types, add one of these lines to a `.d.ts` file in your project:
 
 ```ts
-preloads.filter((p) => !(p.subset === 'thai' && p.weights.every((w) => w === 600)))
+/// <reference types="@pyyupsk/vite-fonts/client" />
 ```
 
-If several weights share one file, a build lists the file once with all of those weights. A variable font has one range, such as `['100 900']`. Fonts from fonts.fasu.dev have the subset `'all'`, and local files have the subset `'local'`.
-
-Family keys on `fonts.*` are **literal types** — typos become TS errors, autocomplete works.
-
-## Tailwind v4
-
-CSS variables sync automatically. The plugin emits a `@theme inline` block:
-
-```css
-@theme inline {
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
-}
+```ts
+// Knows your family names, so fonts.snas is an error. Vite writes this file when it runs
+/// <reference path="./node_modules/.vite-fonts/client.d.ts" />
 ```
 
-No extra config needed when you import `@pyyupsk/fonts`.
-
-## Error messages
-
-Actionable errors with suggestions:
-
-```
-[vite-fonts] Font "Intre" not found on Google Fonts.
-
-  Did you mean:
-    → Inter
-    → Inter Tight
-```
-
-```
-[vite-fonts] "Inter" doesn't have weight 950.
-
-  Available: 100, 200, 300, 400, 500, 600, 700, 800, 900
-```
+The `path` starts at the folder of the `.d.ts` file.
 
 ## CLI
 
-```bash
-bunx vite-fonts list    # show configured fonts + cache info
-bunx vite-fonts clean   # clear font cache
+```sh
+bunx vite-fonts list    # show the cached fonts
+bunx vite-fonts clean   # remove them
 ```
+
+Both commands look in `node_modules/.vite/fonts`, so they do not find the cache if you change `cacheDir` in Vite.
+
+## Limits
+
+- The first build needs a network connection. A failed download gets two more tries, then the build stops
+- `fontsource` has no variable fonts here. Use another source for them
+- Astro 5 writes no `fonts.css` when no page has a client script, so the fonts do not load
+- With Astro 4 and SSR, `fonts.css` lands in the server folder, so the fonts do not load
 
 ## Development
 
-```bash
+```sh
 bun install
-bun run build           # tsdown -> dist/
-bun run test            # vitest
-bun run typecheck       # tsc --noEmit
-bun run check           # lint + format check
+bun run test
+bun run typecheck
+bun run check
+bun run build
 ```
+
+See [CONTRIBUTING.md](https://github.com/pyyupsk/vite-fonts/blob/main/CONTRIBUTING.md) before you open a pull request.
+
+## Why?
+
+A `<link>` to Google Fonts makes the browser contact two more domains before it can show your font, and it shares each visitor's IP address with Google. You can host the files yourself, but then you write the `@font-face` rules, preload links and fallback metrics by hand. This plugin does that work from one line of configuration.
+
+## License
+
+[MIT](https://github.com/pyyupsk/vite-fonts/blob/main/LICENSE) License © 2026 [Pongsakorn Thipayanate](https://github.com/pyyupsk)
