@@ -2,13 +2,12 @@
 
 ## [0.5.1](https://github.com/pyyupsk/vite-fonts/compare/vite-fonts-v0.5.0...vite-fonts-v0.5.1) (2026-12-26)
 
-
 ### 🐛 Bug Fixes
 
-* reuse identical fonts in Astro builds ([0362acd](https://github.com/pyyupsk/vite-fonts/commit/0362acdaab4e2649e819898d877c85bf812ed339))
-* support Node 18 for Google and Bunny fonts ([b03bb5c](https://github.com/pyyupsk/vite-fonts/commit/b03bb5c9bf5124c8dc39052aba99308581cbff14))
-* update fontkit to 3.1.1 ([a06b142](https://github.com/pyyupsk/vite-fonts/commit/a06b1426567ff6219335950c03b4e644385be803))
-* write fonts.css for Astro 4 and 5 builds ([1682764](https://github.com/pyyupsk/vite-fonts/commit/168276438f1f278bb1a742666f8f472681304f33))
+- reuse identical fonts in Astro builds ([0362acd](https://github.com/pyyupsk/vite-fonts/commit/0362acdaab4e2649e819898d877c85bf812ed339))
+- support Node 18 for Google and Bunny fonts ([b03bb5c](https://github.com/pyyupsk/vite-fonts/commit/b03bb5c9bf5124c8dc39052aba99308581cbff14))
+- update fontkit to 3.1.1 ([a06b142](https://github.com/pyyupsk/vite-fonts/commit/a06b1426567ff6219335950c03b4e644385be803))
+- write fonts.css for Astro 4 and 5 builds ([1682764](https://github.com/pyyupsk/vite-fonts/commit/168276438f1f278bb1a742666f8f472681304f33))
 
 ## [0.5.0](https://github.com/pyyupsk/vite-fonts/compare/vite-fonts-v0.4.2...vite-fonts-v0.5.0) (2026-12-26)
 
