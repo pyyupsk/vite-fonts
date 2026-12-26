@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
+import { build as astroBuild } from 'astro'
 import type { Plugin } from 'vite'
 import { build } from 'vite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -32,6 +33,10 @@ vi.mock('@/dts/generate', () => ({ generateDts: vi.fn().mockResolvedValue(null) 
 import { fonts } from '@/frameworks/astro/index'
 import type { FontsInput } from '@/types'
 
+// Astro moves files into outDir with rename, which fails from the repo to a temp folder on another disk.
+const STATIC_ROOT = resolve(__dirname, '../fixtures/astro')
+const STATIC_OUT = join(STATIC_ROOT, 'dist')
+
 let tmp: string
 const PAGE =
   '<html><head>\n  <link rel="stylesheet" href="/docs/fonts.css" />\n</head><body></body></html>'
@@ -42,7 +47,10 @@ beforeEach(() => {
   for (const f of FILES) writeFileSync(join(tmp, 'cache', 'fonts', f.filename), f.filename)
 })
 
-afterEach(() => rmSync(tmp, { recursive: true, force: true }))
+afterEach(() => {
+  rmSync(tmp, { recursive: true, force: true })
+  rmSync(STATIC_OUT, { recursive: true, force: true })
+})
 
 // Runs the client build the way Astro does, then writes pages and calls build:done.
 async function buildSite(input: FontsInput): Promise<string> {
@@ -87,5 +95,22 @@ describe('astro integration', () => {
   it('adds nothing when inject is manual', async () => {
     const outDir = await buildSite({ inject: 'manual', families: ['Inter'] })
     expect(readFileSync(join(outDir, 'index.html'), 'utf8')).toBe(PAGE)
+  })
+
+  it('gives static pages the final font URLs from the meta module', async () => {
+    await astroBuild({
+      root: STATIC_ROOT,
+      configFile: false,
+      logLevel: 'silent',
+      outDir: STATIC_OUT,
+      cacheDir: join(tmp, 'astro-cache'),
+      integrations: [fonts({ inject: 'manual', families: ['Inter'] })],
+      vite: { cacheDir: join(tmp, 'cache') },
+    })
+
+    const html = readFileSync(join(STATIC_OUT, 'index.html'), 'utf8')
+    const href = html.match(/href="([^"]+\.woff2)"/)?.[1]
+    expect(href).toMatch(/^\/_astro\/inter-400-normal/)
+    expect(readFileSync(join(STATIC_OUT, href!), 'utf8')).toBe('inter-400-normal.woff2')
   })
 })

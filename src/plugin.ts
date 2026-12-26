@@ -31,8 +31,9 @@ export function createFontsPlugin(input: FontsInput): { plugin: Plugin; state: P
     enforce: 'pre',
     sharedDuringBuild: true,
 
+    // Astro renders static pages in its own `prerender` environment.
     applyToEnvironment(environment) {
-      return ['client', 'server', 'ssr'].includes(environment.name)
+      return ['client', 'server', 'ssr', 'prerender'].includes(environment.name)
     },
 
     configResolved(config) {
