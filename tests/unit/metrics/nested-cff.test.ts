@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+
 import { expect, it } from 'vitest'
 
 import { extractMetrics } from '@/metrics/extract'
@@ -13,5 +16,8 @@ it('rejects a font with outlines nested too deep', async () => {
     style: 'normal',
     subset: 'latin',
   } as const
-  expect(await extractMetrics([file], 'tests/fixtures')).toBeNull()
+  const dir = resolve(__dirname, '../../fixtures')
+  // A missing file gives null too.
+  expect(existsSync(join(dir, file.filename))).toBe(true)
+  expect(await extractMetrics([file], dir)).toBeNull()
 })

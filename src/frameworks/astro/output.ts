@@ -11,21 +11,30 @@ import { FONTS_CSS } from '@/paths'
 export function writeMissingCss(state: PluginState, outDir: string, assetsDir: string): void {
   if (!state.cacheDir || existsSync(join(outDir, FONTS_CSS))) return
 
-  const paths: Record<string, string> = {}
-  for (const { filename } of Object.values(state.filesMap).flat()) {
-    const emitted = state.assetPaths[filename]
-    if (emitted && existsSync(join(outDir, emitted))) {
-      paths[filename] = emitted
-      continue
-    }
+  const files = Object.values(state.filesMap)
+    .flat()
+    .map(({ filename }) => {
+      const source = readFileSync(join(state.cacheDir!, filename))
+      const hash = createHash('sha256').update(source).digest('hex').slice(0, 8)
+      return { filename, source, hash }
+    })
 
-    const source = readFileSync(join(state.cacheDir, filename))
-    const hash = createHash('sha256').update(source).digest('hex').slice(0, 8)
-    const { name, ext } = parse(filename)
-    const path = `${assetsDir}/${name}.${hash}${ext}`
-    mkdirSync(join(outDir, assetsDir), { recursive: true })
-    writeFileSync(join(outDir, path), source)
-    paths[filename] = path
+  // Several weights can share one variable font, so files with the same content use one path.
+  const byHash: Record<string, string> = {}
+  for (const { filename, hash } of files) {
+    const emitted = state.assetPaths[filename]
+    if (emitted && existsSync(join(outDir, emitted))) byHash[hash] = emitted
+  }
+
+  const paths: Record<string, string> = {}
+  mkdirSync(join(outDir, assetsDir), { recursive: true })
+  for (const { filename, source, hash } of files) {
+    if (!byHash[hash]) {
+      const { name, ext } = parse(filename)
+      byHash[hash] = `${assetsDir}/${name}.${hash}${ext}`
+      writeFileSync(join(outDir, byHash[hash]), source)
+    }
+    paths[filename] = byHash[hash]
   }
 
   writeFileSync(join(outDir, FONTS_CSS), fontsCss(state, paths))
