@@ -1,5 +1,6 @@
 import { fontNotFoundError, networkError } from '@/errors/messages'
-import { get, safe } from '@/http'
+import { get } from '@/http'
+import type { Reply } from '@/http'
 import { slug, subsetSlug } from '@/slug'
 import type { FontFile, FontSourceDef, NormalizedFamily, Result } from '@/types'
 
@@ -49,16 +50,18 @@ function buildCss2Url(
   return `${baseUrl}?family=${encodeURIComponent(familyParam)}&display=${family.display}`
 }
 
+const readText = (res: Response) => res.text()
+
 interface GoogleFontMetadata {
   axes: { tag: string; min: number; max: number }[]
 }
 
 async function fetchVariableRange(familyName: string): Promise<string | null> {
-  const [err, res] = await get(`${METADATA_BASE}/${encodeURIComponent(familyName)}`)
-  if (err || !res.ok) return null
+  const [err, reply] = await get(`${METADATA_BASE}/${encodeURIComponent(familyName)}`, readText)
+  if (err || !reply.ok) return null
   try {
     // Response is prefixed with )]}' to prevent JSON hijacking
-    const text = (await res.text()).replace(/^\)\]\}'\n/, '')
+    const text = reply.body.replace(/^\)\]\}'\n/, '')
     const wght = (JSON.parse(text) as GoogleFontMetadata).axes.find((a) => a.tag === 'wght')
     return wght ? `${Math.round(wght.min)}..${Math.round(wght.max)}` : null
   } catch {
@@ -93,24 +96,22 @@ function parseCss2(css: string, subsets: string[]): FontFile[] {
 
 // Bunny Fonts serves the same CSS2 API as Google Fonts.
 function css2Source(name: string, baseUrl: string): FontSourceDef {
-  async function fetchCss(family: NormalizedFamily): Promise<Result<Response>> {
-    const result = await get(buildCss2Url(baseUrl, family))
-    const [err, res] = result
+  async function fetchCss(family: NormalizedFamily): Promise<Result<Reply<string>>> {
+    const result = await get(buildCss2Url(baseUrl, family), readText)
+    const [err, reply] = result
     // A variable font with a narrower wght range than 100..900 gets HTTP 400.
-    if (err || res.status !== 400 || !family.weights.includes('variable')) return result
+    if (err || reply.res.status !== 400 || !family.weights.includes('variable')) return result
     const range = await fetchVariableRange(family.family)
-    return range ? get(buildCss2Url(baseUrl, family, range)) : result
+    return range ? get(buildCss2Url(baseUrl, family, range), readText) : result
   }
 
   return {
     name,
     async resolve(family) {
-      const [err, res] = await fetchCss(family)
+      const [err, reply] = await fetchCss(family)
       if (err) return [networkError(family.family, name, err), null]
-      if (!res.ok) return [fontNotFoundError(family.family, res.status, name), null]
-      const [bodyErr, css] = await safe(res.text())
-      if (bodyErr) return [networkError(family.family, name, bodyErr), null]
-      return [null, parseCss2(css, family.subsets)]
+      if (!reply.ok) return [fontNotFoundError(family.family, reply.res.status, name), null]
+      return [null, parseCss2(reply.body, family.subsets)]
     },
   }
 }

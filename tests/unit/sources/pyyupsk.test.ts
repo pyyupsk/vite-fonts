@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { normalize } from '@/config/normalize'
 import { pyyupsk } from '@/sources/pyyupsk'
@@ -56,7 +56,14 @@ function stubMetadata(metadata: PyyupskMetadata) {
   return fetchMock
 }
 
-afterEach(() => vi.unstubAllGlobals())
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] }).setTimerTickMode('nextTimerAsync')
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('pyyupsk.resolve', () => {
   it('looks the family up by its kebab-case id', async () => {
