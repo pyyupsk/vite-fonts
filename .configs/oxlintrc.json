@@ -14,6 +14,8 @@
     "jsdoc/require-param-name": "error",
     "jsdoc/require-returns": "warn",
     "jsdoc/require-returns-description": "warn",
+    // Node 18 has no toSorted, which this rule asks for.
+    "unicorn/no-array-sort": "off",
     "unicorn/filename-case": [
       "error",
       {

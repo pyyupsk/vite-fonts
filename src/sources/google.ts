@@ -17,7 +17,7 @@ const RE_UNICODE_RANGE = /unicode-range:\s*([^;]+)/
 function buildFamilyParam(family: NormalizedFamily, variableRange = VARIABLE_RANGE): string {
   const isVariable = family.weights.includes('variable')
   const hasItalic = family.styles.includes('italic')
-  const extraAxes = family.axes.filter((a) => a !== 'wght' && a !== 'ital').toSorted()
+  const extraAxes = family.axes.filter((a) => a !== 'wght' && a !== 'ital').sort()
 
   if (isVariable) {
     const axisNames = [...(hasItalic ? ['ital'] : []), ...extraAxes, 'wght'].join(',')
@@ -34,7 +34,7 @@ function buildFamilyParam(family: NormalizedFamily, variableRange = VARIABLE_RAN
   const numericWeights = family.weights.filter((w): w is number => typeof w === 'number')
   if (hasItalic) {
     const entries = [...numericWeights.map((w) => `0,${w}`), ...numericWeights.map((w) => `1,${w}`)]
-      .toSorted((a, b) => a.localeCompare(b))
+      .sort((a, b) => a.localeCompare(b))
       .join(';')
     return `${family.family}:ital,wght@${entries}`
   }
