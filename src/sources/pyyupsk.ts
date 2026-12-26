@@ -1,5 +1,5 @@
 import { fontNotFoundError, networkError, unexpectedResponseError } from '@/errors/messages'
-import { attempt, get, safe } from '@/http'
+import { attempt, get } from '@/http'
 import { slug } from '@/slug'
 import type { FontFile, FontSourceDef, NormalizedFamily, Result } from '@/types'
 
@@ -108,13 +108,14 @@ const NAME = 'Fonts by pyyupsk'
 export const pyyupsk: FontSourceDef = {
   name: NAME,
   async resolve(family) {
-    const [err, res] = await get(`${API_BASE}/${slug(family.family)}`)
+    const [err, reply] = await get(
+      `${API_BASE}/${slug(family.family)}`,
+      (res) => res.json() as Promise<PyyupskMetadata>,
+    )
     if (err) return [networkError(family.family, NAME, err), null]
-    if (!res.ok) return [fontNotFoundError(family.family, res.status, NAME), null]
-    const [bodyErr, metadata] = await safe(res.json() as Promise<PyyupskMetadata>)
-    if (bodyErr) return [networkError(family.family, NAME, bodyErr), null]
+    if (!reply.ok) return [fontNotFoundError(family.family, reply.res.status, NAME), null]
     // The response is untrusted: any shape the builder cannot read is an error.
-    const [shapeErr, result] = attempt(() => buildPyyupskFiles(family, metadata))
+    const [shapeErr, result] = attempt(() => buildPyyupskFiles(family, reply.body))
     if (shapeErr) return [unexpectedResponseError(family.family, NAME), null]
     return result
   },

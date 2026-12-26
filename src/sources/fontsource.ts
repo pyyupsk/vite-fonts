@@ -1,5 +1,5 @@
 import { fontNotFoundError, networkError, unexpectedResponseError } from '@/errors/messages'
-import { attempt, get, safe } from '@/http'
+import { attempt, get } from '@/http'
 import { slug, subsetSlug } from '@/slug'
 import type { FontFile, FontSourceDef, NormalizedFamily } from '@/types'
 
@@ -59,13 +59,14 @@ export const fontsource: FontSourceDef = {
       const msg = `fontsource source does not support variable weights for "${family.family}" — use static weights instead`
       return [new Error(msg), null]
     }
-    const [err, res] = await get(`${API_BASE}/${slug(family.family)}`)
+    const [err, reply] = await get(
+      `${API_BASE}/${slug(family.family)}`,
+      (res) => res.json() as Promise<FontsourceMetadata>,
+    )
     if (err) return [networkError(family.family, NAME, err), null]
-    if (!res.ok) return [fontNotFoundError(family.family, res.status, NAME), null]
-    const [bodyErr, metadata] = await safe(res.json() as Promise<FontsourceMetadata>)
-    if (bodyErr) return [networkError(family.family, NAME, bodyErr), null]
+    if (!reply.ok) return [fontNotFoundError(family.family, reply.res.status, NAME), null]
     // The response is untrusted: any shape the builder cannot read is an error.
-    const [shapeErr, files] = attempt(() => buildFontsourceFiles(family, metadata))
+    const [shapeErr, files] = attempt(() => buildFontsourceFiles(family, reply.body))
     if (shapeErr) return [unexpectedResponseError(family.family, NAME), null]
     return [null, files]
   },

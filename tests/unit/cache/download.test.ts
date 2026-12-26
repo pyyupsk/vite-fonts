@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { downloadFont } from '@/cache/download'
 
@@ -16,7 +16,17 @@ function mockFetch(status: number, body: Uint8Array, contentType = 'font/woff2')
   )
 }
 
-afterEach(() => vi.unstubAllGlobals())
+const brokenBody = () =>
+  new Response(new ReadableStream({ pull: (c) => c.error(new Error('socket hang up')) }))
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] }).setTimerTickMode('nextTimerAsync')
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('downloadFont', () => {
   it('returns bytes on success', async () => {
@@ -61,5 +71,43 @@ describe('downloadFont', () => {
     )
     const [err] = await downloadFont('https://fonts.gstatic.com/test.woff2')
     expect(err?.message).toContain('socket hang up')
+  })
+
+  const URL = 'https://fonts.gstatic.com/test.woff2'
+  const ok = () => new Response(woff2)
+
+  it.each([
+    ['the connection fails', () => Promise.reject(new Error('fetch failed'))],
+    ['the body stops halfway', async () => brokenBody()],
+    ['the server returns 503', async () => new Response(null, { status: 503 })],
+    ['the server returns 429', async () => new Response(null, { status: 429 })],
+  ])('tries again when %s', async (_name, failure) => {
+    const fetchMock = vi.fn(async () => ok()).mockImplementationOnce(failure)
+    vi.stubGlobal('fetch', fetchMock)
+
+    const [err, data] = await downloadFont(URL)
+
+    expect(err).toBeNull()
+    expect(data).toEqual(woff2)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives up after three attempts', async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 503 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const [err] = await downloadFont(URL)
+
+    expect(err?.message).toContain('HTTP 503')
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not try again on 404', async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 404 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await downloadFont(URL)
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

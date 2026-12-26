@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { normalize } from '@/config/normalize'
 import { bunny, google } from '@/sources/google'
@@ -33,7 +33,14 @@ function stubCss(css = FIXTURE_CSS) {
 const requestedUrl = (fetchMock: ReturnType<typeof vi.fn>, call = 0) =>
   decodeURIComponent(fetchMock.mock.calls[call]![0] as string)
 
-afterEach(() => vi.unstubAllGlobals())
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] }).setTimerTickMode('nextTimerAsync')
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('google.resolve request', () => {
   it('asks for every static weight with the display value', async () => {

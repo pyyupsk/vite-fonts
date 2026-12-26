@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { normalize } from '@/config/normalize'
 import { fontsource } from '@/sources/fontsource'
@@ -63,7 +63,14 @@ function stubMetadata() {
   return fetchMock
 }
 
-afterEach(() => vi.unstubAllGlobals())
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout'] }).setTimerTickMode('nextTimerAsync')
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('fontsource.resolve', () => {
   it('looks the family up by its kebab-case id', async () => {
