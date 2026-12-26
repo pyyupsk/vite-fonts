@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
 import type { Rolldown } from 'vite'
-import { build } from 'vite'
+import { build, createBuilder } from 'vite'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 const FILES = vi.hoisted(() =>
@@ -171,6 +171,28 @@ describe('html and fonts.css output', () => {
     )
     expect(html).not.toContain('inter-700')
     expect(html).toContain('<link rel="stylesheet" href="/fonts.css">')
+  })
+
+  it('links fonts.css once when each environment loads its own config', async () => {
+    const outDir = join(tmp, 'html-environments')
+    const builder = await createBuilder({
+      root: resolve(__dirname, '../fixtures/basic'),
+      logLevel: 'silent',
+      cacheDir: join(tmp, 'cache'),
+      builder: {},
+      // A config file gives new plugin instances every time Vite loads it.
+      get plugins() {
+        return [fonts('Inter')]
+      },
+      build: { outDir },
+    })
+
+    await builder.build(builder.environments.client!)
+
+    const html = readFileSync(join(outDir, 'index.html'), 'utf8')
+    expect(html.match(/<link rel="stylesheet"[^>]*>/g)).toEqual([
+      '<link rel="stylesheet" href="/fonts.css">',
+    ])
   })
 
   it('leaves the page alone with inject: manual', async () => {

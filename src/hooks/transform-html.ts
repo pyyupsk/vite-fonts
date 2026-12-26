@@ -7,7 +7,8 @@ import type { PluginState } from './state'
 
 export function handleTransformIndexHtml(state: PluginState): HtmlTagDescriptor[] {
   if (state.config.inject !== 'auto') return []
-  if (state.command === 'build') return []
+  // A build can call this hook on a plugin copy that never got configResolved, so command is null.
+  if (state.command !== 'serve') return []
 
   const tags: HtmlTagDescriptor[] = []
 

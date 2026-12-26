@@ -16,7 +16,7 @@ export interface PluginState {
   cacheDir: string | null
   root: string | null
   base: string
-  command: 'serve' | 'build'
+  command: 'serve' | 'build' | null
   /** Keyed by family key. */
   filesMap: Record<string, FontFile[]>
   /** Keyed by family key. */
@@ -32,7 +32,7 @@ export function createPluginState(config: FontsConfig): PluginState {
     cacheDir: null,
     root: null,
     base: '/',
-    command: 'serve',
+    command: null,
     filesMap: {},
     metricsMap: {},
     assetRefIds: {},
