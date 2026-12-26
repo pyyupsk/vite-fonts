@@ -67,6 +67,25 @@ describe('astro middleware', () => {
     expect(await res.text()).toMatch(/^<html><head><meta charset="utf-8">/)
   })
 
+  it('drops the length and ETag of the old body and keeps the rest', async () => {
+    const old = new Response('<html><head></head></html>', {
+      status: 404,
+      headers: {
+        'content-type': 'text/html',
+        'content-length': '26',
+        etag: '"v1"',
+        'x-custom': 'kept',
+      },
+    })
+
+    const res = await onRequest({ locals: {} }, async () => old)
+
+    expect(res.headers.get('content-length')).toBeNull()
+    expect(res.headers.get('etag')).toBeNull()
+    expect(res.headers.get('x-custom')).toBe('kept')
+    expect(res.status).toBe(404)
+  })
+
   it('adds nothing to a partial without a head', async () => {
     const partial = new Response('<header>Hi</header>', {
       headers: { 'content-type': 'text/html' },

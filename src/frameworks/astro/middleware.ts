@@ -41,5 +41,15 @@ export async function onRequest(
 
   // Not at the start of <head>: browsers look for <meta charset> only in the first 1024 bytes.
   const modified = html.replace('</head>', () => `${tags.map((t) => `  ${t}\n`).join('')}  </head>`)
-  return new Response(modified, response)
+  if (modified === html) return new Response(html, response)
+
+  // Both describe the old body. A length that is too short cuts off the page.
+  const headers = new Headers(response.headers)
+  headers.delete('content-length')
+  headers.delete('etag')
+  return new Response(modified, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
 }
