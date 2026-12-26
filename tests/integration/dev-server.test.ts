@@ -76,7 +76,14 @@ describe('vite dev server integration', () => {
   it('loads the meta and ?url modules', async () => {
     const meta = await server.ssrLoadModule('@pyyupsk/fonts/meta')
     const url = await server.ssrLoadModule('@pyyupsk/fonts?url')
-    expect(meta.preloads).toEqual([{ href: '/__fonts/inter-400-normal.woff2', type: 'font/woff2' }])
+    expect(meta.preloads).toEqual([
+      {
+        href: '/__fonts/inter-400-normal.woff2',
+        type: 'font/woff2',
+        weights: [400],
+        subset: 'latin',
+      },
+    ])
     expect(url.default).toBe('/fonts.css')
   })
 

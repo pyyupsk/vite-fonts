@@ -69,7 +69,9 @@ const variable: ['variable'] = fonts.mono.weights
 const family: 'Inter' = fonts.sans.family
 const cssVar: 'var(--font-sans)' = fonts.sans.cssVar
 const href: string = preloads[0]!.href + fonts.mono.preloads[0]!.type + url
-export { weights, variable, family, cssVar, href }`,
+const bold: boolean = preloads[0]!.weights.includes(600)
+const subset: string = preloads[0]!.subset
+export { weights, variable, family, cssVar, href, bold, subset }`,
     )
     expect(errors).toEqual([])
   })

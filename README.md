@@ -64,7 +64,8 @@ export const Route = createRootRoute({
       rel: 'preload',
       as: 'font',
       crossOrigin: 'anonymous',
-      ...p,
+      href: p.href,
+      type: p.type,
     })),
   }),
 })
@@ -153,10 +154,18 @@ fonts.sans.family // "Inter"
 fonts.sans.variable // "--font-sans"
 fonts.sans.cssVar // "var(--font-sans)"
 fonts.sans.weights // [400, 500, 700]
-fonts.sans.preloads // [{ href: "/assets/inter-400-normal-<hash>.woff2", type: "font/woff2" }]
+fonts.sans.preloads // [{ href: "/assets/inter-400-normal-<hash>.woff2", type: "font/woff2", weights: [400], subset: "latin" }]
 ```
 
 `preloads` lists the files that the `preload` option selects. In a build, each `href` is the final hashed asset URL. In dev, it is `/__fonts/<file>`. The `preloads` export combines the files of all families.
+
+Use `weights` and `subset` to choose the files that a page needs. For example, this code leaves out files that hold only weight 600 for Thai:
+
+```ts
+preloads.filter((p) => !(p.subset === 'thai' && p.weights.every((w) => w === 600)))
+```
+
+If several weights share one file, a build lists the file once with all of those weights. A variable font has one range, such as `['100 900']`. Fonts from fonts.fasu.dev have the subset `'all'`, and local files have the subset `'local'`.
 
 Family keys on `fonts.*` are **literal types** — typos become TS errors, autocomplete works.
 

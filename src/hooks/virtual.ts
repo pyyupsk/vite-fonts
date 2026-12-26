@@ -28,6 +28,16 @@ const cssModule: VirtualModule = {
   },
 }
 
+// Runs in the generated module, because a build knows the final hrefs only when it renders chunks.
+const MERGE_BY_HREF = `const merge = (list) => {
+  const byHref = new Map();
+  for (const p of list) {
+    const weights = byHref.get(p.href)?.weights ?? [];
+    byHref.set(p.href, { ...p, weights: [...new Set([...weights, ...p.weights])] });
+  }
+  return [...byHref.values()];
+};`
+
 const metaModule: VirtualModule = {
   ids: ['@pyyupsk/fonts/meta'],
   resolvedId: '\0@pyyupsk/fonts-meta.js',
@@ -41,16 +51,15 @@ const metaModule: VirtualModule = {
       .map((f, i) => {
         const cssVar = JSON.stringify('var(' + f.variable + ')')
         const preloads = selected[i]!.map(
-          (file) => `{ href: ${JSON.stringify(urls[file.filename])}, type: "font/woff2" }`,
+          (file) =>
+            `{ href: ${JSON.stringify(urls[file.filename])}, type: "font/woff2", weights: [${JSON.stringify(file.weight)}], subset: ${JSON.stringify(file.subset)} }`,
         ).join(', ')
-        return `  ${JSON.stringify(f.key)}: { family: ${JSON.stringify(f.family)}, variable: ${JSON.stringify(f.variable)}, cssVar: ${cssVar}, weights: ${JSON.stringify(f.weights)}, preloads: uniq([${preloads}]) }`
+        return `  ${JSON.stringify(f.key)}: { family: ${JSON.stringify(f.family)}, variable: ${JSON.stringify(f.variable)}, cssVar: ${cssVar}, weights: ${JSON.stringify(f.weights)}, preloads: merge([${preloads}]) }`
       })
       .join(',\n')
 
     // Weights can share one variable-font file.
-    const uniq =
-      'const uniq = (list) => list.filter((p, i) => list.findIndex((q) => q.href === p.href) === i);'
-    return `${uniq}\nexport const fonts = {\n${entries}\n};\nexport const preloads = uniq(Object.values(fonts).flatMap((f) => f.preloads));\n`
+    return `${MERGE_BY_HREF}\nexport const fonts = {\n${entries}\n};\nexport const preloads = merge(Object.values(fonts).flatMap((f) => f.preloads));\n`
   },
 }
 

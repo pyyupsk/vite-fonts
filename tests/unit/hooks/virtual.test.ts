@@ -59,7 +59,7 @@ async function importMeta(code: string) {
   const url = `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`
   return (await import(url)) as {
     fonts: Record<string, { preloads: { href: string }[] }>
-    preloads: { href: string; type: string }[]
+    preloads: { href: string; type: string; weights: (number | string)[]; subset: string }[]
   }
 }
 
@@ -101,7 +101,14 @@ describe('@pyyupsk/fonts', () => {
 describe('@pyyupsk/fonts/meta', () => {
   it('dev preloads use /__fonts/ hrefs', async () => {
     const meta = await importMeta(load('@pyyupsk/fonts/meta', makeState('serve')))
-    expect(meta.preloads).toEqual([{ href: '/__fonts/inter-400-normal.woff2', type: 'font/woff2' }])
+    expect(meta.preloads).toEqual([
+      {
+        href: '/__fonts/inter-400-normal.woff2',
+        type: 'font/woff2',
+        weights: [400],
+        subset: 'latin',
+      },
+    ])
     expect(meta.fonts['inter']!.preloads).toEqual(meta.preloads)
   })
 
@@ -111,11 +118,12 @@ describe('@pyyupsk/fonts/meta', () => {
     expect(emitted).toEqual(['inter-400-normal.woff2'])
   })
 
-  it('lists a file once when several preloaded weights share it', async () => {
+  it('lists a file once with all its weights when several preloaded weights share it', async () => {
     const { ctx } = countingCtx(() => 'same')
     const meta = await importMeta(load('@pyyupsk/fonts/meta', makeState('build', [400, 700]), ctx))
     expect(meta.preloads).toHaveLength(1)
-    expect(meta.fonts['inter']!.preloads).toHaveLength(1)
+    expect(meta.preloads[0]!.weights).toEqual([400, 700])
+    expect(meta.fonts['inter']!.preloads).toEqual(meta.preloads)
   })
 
   it('preload: false gives no preloads, a weight list gives those weights', async () => {
