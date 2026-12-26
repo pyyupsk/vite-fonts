@@ -22,6 +22,8 @@ export interface PluginState {
   /** Keyed by family key. */
   metricsMap: Record<string, FontMetrics>
   assetRefIds: Record<string, Record<string, string>>
+  /** Emitted path of each font file, relative to `outDir`. */
+  assetPaths: Record<string, string>
   htmlInject: HtmlInject | null
 }
 
@@ -36,6 +38,7 @@ export function createPluginState(config: FontsConfig): PluginState {
     filesMap: {},
     metricsMap: {},
     assetRefIds: {},
+    assetPaths: {},
     htmlInject: null,
   }
 }

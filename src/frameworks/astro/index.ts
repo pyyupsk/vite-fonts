@@ -1,7 +1,11 @@
+import { fileURLToPath } from 'node:url'
+
 import type { AstroIntegration } from 'astro'
 
 import { createFontsPlugin } from '../../plugin'
 import type { FontsInput } from '../../types'
+
+import { writeMissingCss } from './output'
 
 /**
  * Astro integration that downloads and self-hosts web fonts at build time.
@@ -11,6 +15,7 @@ import type { FontsInput } from '../../types'
  */
 export function fonts(input: FontsInput): AstroIntegration {
   const { plugin, state } = createFontsPlugin(input)
+  let assetsDir = '_astro'
   return {
     name: 'vite-fonts-astro',
     hooks: {
@@ -25,7 +30,8 @@ export function fonts(input: FontsInput): AstroIntegration {
           order: 'pre',
         })
       },
-      'astro:config:done': ({ injectTypes }) => {
+      'astro:config:done': ({ config, injectTypes }) => {
+        assetsDir = config.build.assets
         // Astro has injectTypes since 4.14.
         injectTypes?.({
           filename: 'locals.d.ts',
@@ -38,6 +44,7 @@ export function fonts(input: FontsInput): AstroIntegration {
 `,
         })
       },
+      'astro:build:done': ({ dir }) => writeMissingCss(state, fileURLToPath(dir), assetsDir),
     },
   }
 }

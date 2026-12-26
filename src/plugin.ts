@@ -61,8 +61,12 @@ export function createFontsPlugin(input: FontsInput): { plugin: Plugin; state: P
     },
 
     generateBundle(options) {
-      if (envName(this) !== 'client') return
-      handleGenerateBundle.call(this, options, state)
+      const env = envName(this)
+      if (env === 'client') handleGenerateBundle.call(this, options, state)
+
+      for (const [filename, refId] of Object.entries(state.assetRefIds[env] ?? {})) {
+        state.assetPaths[filename] = this.getFileName(refId)
+      }
     },
 
     closeBundle() {
