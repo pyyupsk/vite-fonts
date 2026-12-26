@@ -62,17 +62,17 @@
     "fontkit": "^3.1.1"
   },
   "devDependencies": {
-    "@capsizecss/metrics": "^4.0.0",
-    "@commitlint/cli": "^21.0.2",
-    "@commitlint/config-conventional": "^21.0.2",
-    "@pyyupsk/nit": "^0.3.0",
+    "@capsizecss/metrics": "^4.5.0",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@pyyupsk/nit": "^0.3.2",
     "@types/bun": "latest",
-    "astro": "^7.2.8",
+    "astro": "^7.5.3",
     "oxfmt": "^0.54.0",
-    "oxlint": "^1.69.0",
-    "tsdown": "^0.22.2",
+    "oxlint": "^1.99.0",
+    "tsdown": "^0.22.14",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.8"
+    "vitest": "^4.1.12"
   },
   "peerDependencies": {
     "astro": ">=3.5.0",
