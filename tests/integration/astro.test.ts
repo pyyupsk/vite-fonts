@@ -1,9 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 import type { AstroInlineConfig } from 'astro'
 import { build, dev } from 'astro'
+import type { Plugin } from 'vite'
+import { build as viteBuild } from 'vite'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const FILES = vi.hoisted(() =>
@@ -108,6 +111,51 @@ describe('astro static build', () => {
     expect(preloadHrefs(page(''))).toEqual([])
     expect(stylesheets(page(''))).toEqual([])
     expect(preloadHrefs(page('own'))).toHaveLength(1)
+  })
+})
+
+describe('astro without a client build', () => {
+  // Astro 5 skips the client build when no page has a client script.
+  async function serverBuildOnly(preload: number[]) {
+    const { hooks } = fonts({
+      families: { inter: { family: 'Inter', weights: [400, 700], preload } },
+    })
+    const call = (name: string, args: unknown) =>
+      (hooks as Record<string, (args: unknown) => unknown>)[name]?.(args)
+    const plugins: Plugin[] = []
+    call('astro:config:setup', {
+      updateConfig: (c: { vite: { plugins?: Plugin[] } }) =>
+        plugins.push(...(c.vite.plugins ?? [])),
+      addMiddleware: () => {},
+    })
+    call('astro:config:done', { config: { build: { assets: '_astro' } } })
+
+    const outDir = join(tmp, 'server-only')
+    await viteBuild({
+      root: resolve(__dirname, '../fixtures/ssr'),
+      logLevel: 'silent',
+      cacheDir: join(tmp, 'cache'),
+      plugins,
+      build: { outDir, assetsDir: '_astro', ssr: 'entry.js', ssrEmitAssets: true },
+    })
+    call('astro:build:done', { dir: pathToFileURL(outDir + '/') })
+    return outDir
+  }
+
+  it('still writes fonts.css with every font', async () => {
+    const outDir = await serverBuildOnly([700])
+
+    const css = readFileSync(join(outDir, 'fonts.css'), 'utf8')
+    const urls = [...css.matchAll(/url\('([^']+)'\)/g)].map((m) => m[1]!)
+    expect(urls.map((url) => readFileSync(join(outDir, url), 'utf8'))).toEqual(
+      FILES.map((f) => f.filename),
+    )
+  })
+
+  it('uses the preloaded file instead of a second copy', async () => {
+    const outDir = await serverBuildOnly([400, 700])
+
+    expect(readdirSync(join(outDir, '_astro')).filter((f) => f.endsWith('.woff2'))).toHaveLength(2)
   })
 })
 

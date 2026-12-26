@@ -34,6 +34,7 @@ function makeState(overrides: Partial<PluginState> = {}): PluginState {
     filesMap: { inter: INTER_FILES },
     metricsMap: {},
     assetRefIds: {},
+    assetPaths: {},
     base: '/',
     logger: null,
     htmlInject: null,

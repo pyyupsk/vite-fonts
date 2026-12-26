@@ -217,8 +217,6 @@ Both commands look in `node_modules/.vite/fonts`, so they do not find the cache 
 
 - The first build needs a network connection. If the connection drops or the server has a temporary error (HTTP 408, 429 or 5xx), the plugin tries two more times. Any other error, such as a 404, stops the build at once
 - `fontsource` has no variable fonts here. Use another source for them
-- Astro 5 writes no `fonts.css` when no page has a client script, so the fonts do not load
-- With Astro 4 and SSR, `fonts.css` lands in the server folder, so the fonts do not load
 
 ## Development
 
