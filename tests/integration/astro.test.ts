@@ -2,9 +2,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-import { build as astroBuild } from 'astro'
-import type { Plugin } from 'vite'
-import { build } from 'vite'
+import type { AstroInlineConfig } from 'astro'
+import { build, dev } from 'astro'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const FILES = vi.hoisted(() =>
@@ -31,15 +30,14 @@ vi.mock('@/cache/manager', () => ({
 vi.mock('@/dts/generate', () => ({ generateDts: vi.fn().mockResolvedValue(null) }))
 
 import { fonts } from '@/frameworks/astro/index'
-import type { FontsInput } from '@/types'
+import type { FontInject } from '@/types'
 
 // Astro moves files into outDir with rename, which fails from the repo to a temp folder on another disk.
 const STATIC_ROOT = resolve(__dirname, '../fixtures/astro')
 const STATIC_OUT = join(STATIC_ROOT, 'dist')
+const SRC = resolve(__dirname, '../../src')
 
 let tmp: string
-const PAGE =
-  '<html><head>\n  <link rel="stylesheet" href="/docs/fonts.css" />\n</head><body></body></html>'
 
 beforeEach(() => {
   tmp = mkdtempSync(join(tmpdir(), 'vite-fonts-astro-'))
@@ -52,65 +50,85 @@ afterEach(() => {
   rmSync(STATIC_OUT, { recursive: true, force: true })
 })
 
-// Runs the client build the way Astro does, then writes pages and calls build:done.
-async function buildSite(input: FontsInput): Promise<string> {
-  const integration = fonts(input)
-  const hooks = integration.hooks as Record<string, (args: unknown) => void>
-  let plugin: Plugin | undefined
-  hooks['astro:config:setup']!({
-    updateConfig: (c: { vite: { plugins: Plugin[] } }) => (plugin = c.vite.plugins[0]),
-    addMiddleware: () => {},
-  })
-
-  const outDir = join(tmp, 'dist')
-  await build({
-    root: resolve(__dirname, '../fixtures/ssr'),
-    base: '/docs/',
+function config(inject: FontInject): AstroInlineConfig {
+  return {
+    root: STATIC_ROOT,
+    configFile: false,
     logLevel: 'silent',
-    cacheDir: join(tmp, 'cache'),
-    plugins: [plugin!],
-    build: { outDir, rollupOptions: { input: resolve(__dirname, '../fixtures/ssr/entry.js') } },
-  })
-
-  mkdirSync(join(outDir, 'about'), { recursive: true })
-  writeFileSync(join(outDir, 'index.html'), PAGE)
-  writeFileSync(join(outDir, 'about', 'index.html'), PAGE)
-  hooks['astro:build:done']!({})
-  return outDir
+    outDir: STATIC_OUT,
+    cacheDir: join(tmp, 'astro-cache'),
+    devToolbar: { enabled: false },
+    integrations: [
+      fonts({
+        inject,
+        families: { inter: { family: 'Inter', weights: [400, 700], preload: [400, 700] } },
+      }),
+    ],
+    vite: {
+      cacheDir: join(tmp, 'cache'),
+      resolve: {
+        alias: {
+          '@pyyupsk/vite-fonts/astro/middleware': join(SRC, 'frameworks/astro/middleware.ts'),
+          '@': SRC,
+        },
+      },
+    },
+  }
 }
 
-describe('astro integration', () => {
-  it('adds preloads with the base to every page that Astro writes', async () => {
-    const outDir = await buildSite({
-      families: { inter: { family: 'Inter', weights: [400, 700] } },
-    })
-    for (const page of ['index.html', join('about', 'index.html')]) {
-      const html = readFileSync(join(outDir, page), 'utf8')
-      expect(html).toMatch(/href="\/docs\/assets\/inter-400-normal-[\w-]+\.woff2"/)
-      expect(html).not.toContain('inter-700')
-      expect(html.match(/fonts\.css/g)).toHaveLength(1)
-    }
+const preloadHrefs = (html: string) =>
+  [...html.matchAll(/<link rel="preload"[^>]* href="([^"]+)"/g)].map((m) => m[1]!)
+
+const stylesheets = (html: string) => html.match(/<link rel="stylesheet"[^>]*fonts\.css"/g) ?? []
+
+describe('astro static build', () => {
+  const page = (name: string) => readFileSync(join(STATIC_OUT, name, 'index.html'), 'utf8')
+
+  it('preloads the fonts that each page needs, with the final URLs', async () => {
+    await build({ ...config('auto'), base: '/docs' })
+
+    const inter400 = expect.stringMatching(/^\/docs\/_astro\/inter-400-normal\..+\.woff2$/)
+    const inter700 = expect.stringMatching(/^\/docs\/_astro\/inter-700-normal\..+\.woff2$/)
+    expect(preloadHrefs(page(''))).toEqual([inter400, inter700])
+    expect(preloadHrefs(page('chosen'))).toEqual([inter700])
+    expect(preloadHrefs(page('none'))).toEqual([])
+    expect(preloadHrefs(page('own'))).toEqual([inter400])
+    for (const name of ['', 'chosen', 'none', 'own'])
+      expect(stylesheets(page(name))).toHaveLength(1)
+
+    const [href] = preloadHrefs(page('chosen'))
+    expect(readFileSync(join(STATIC_OUT, href!.replace('/docs', '')), 'utf8')).toBe(
+      'inter-700-normal.woff2',
+    )
   })
 
   it('adds nothing when inject is manual', async () => {
-    const outDir = await buildSite({ inject: 'manual', families: ['Inter'] })
-    expect(readFileSync(join(outDir, 'index.html'), 'utf8')).toBe(PAGE)
+    await build(config('manual'))
+
+    expect(preloadHrefs(page(''))).toEqual([])
+    expect(stylesheets(page(''))).toEqual([])
+    expect(preloadHrefs(page('own'))).toHaveLength(1)
   })
+})
 
-  it('gives static pages the final font URLs from the meta module', async () => {
-    await astroBuild({
-      root: STATIC_ROOT,
-      configFile: false,
-      logLevel: 'silent',
-      outDir: STATIC_OUT,
-      cacheDir: join(tmp, 'astro-cache'),
-      integrations: [fonts({ inject: 'manual', families: ['Inter'] })],
-      vite: { cacheDir: join(tmp, 'cache') },
-    })
+describe('astro dev server', () => {
+  it('preloads the fonts that each page needs', async () => {
+    // Astro serves no pages from its dev server when it finds this variable.
+    vi.stubEnv('VITEST', undefined)
+    const server = await dev({ ...config('auto'), server: { port: 0 } })
+    const page = async (path: string) =>
+      (await fetch(`http://localhost:${server.address.port}${path}`)).text()
 
-    const html = readFileSync(join(STATIC_OUT, 'index.html'), 'utf8')
-    const href = html.match(/href="([^"]+\.woff2)"/)?.[1]
-    expect(href).toMatch(/^\/_astro\/inter-400-normal/)
-    expect(readFileSync(join(STATIC_OUT, href!), 'utf8')).toBe('inter-400-normal.woff2')
+    try {
+      const inter400 = '/__fonts/inter-400-normal.woff2'
+      const inter700 = '/__fonts/inter-700-normal.woff2'
+      expect(preloadHrefs(await page('/'))).toEqual([inter400, inter700])
+      expect(preloadHrefs(await page('/chosen'))).toEqual([inter700])
+      expect(preloadHrefs(await page('/none'))).toEqual([])
+      expect(preloadHrefs(await page('/own'))).toEqual([inter400])
+    } finally {
+      await server.stop()
+      vi.unstubAllEnvs()
+    }
   })
 })

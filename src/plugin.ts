@@ -22,7 +22,7 @@ export type { PluginState } from './hooks/state'
 
 const envName = (ctx: { environment?: { name: string } }) => ctx.environment?.name ?? 'client'
 
-// The Astro integration reads `state` after the build.
+// The Astro integration reads `inject` from `state`.
 export function createFontsPlugin(input: FontsInput): { plugin: Plugin; state: PluginState } {
   const state = createPluginState(normalize(input))
 

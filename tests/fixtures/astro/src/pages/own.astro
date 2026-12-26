@@ -1,0 +1,11 @@
+---
+import { preloads } from '@pyyupsk/fonts/meta'
+---
+
+<html>
+  <head>
+    <title>own links</title>
+    {preloads.slice(0, 1).map((p) => <link rel="preload" as="font" type={p.type} href={p.href} crossorigin />)}
+  </head>
+  <body></body>
+</html>

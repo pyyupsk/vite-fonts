@@ -38,7 +38,9 @@ This is a Vite plugin (`@pyyupsk/vite-fonts`) that downloads and self-hosts web 
 - `src/cli/index.ts`: `vite-fonts` CLI (clean/list)
 - `src/client.d.ts`: ambient types for the virtual modules (`"./client"`)
 
-**Plugin** (`src/plugin.ts`): `createFontsPlugin()` returns the plugin and the `PluginState` its hooks share. The Astro integration reads that state in `astro:build:done`.
+**Plugin** (`src/plugin.ts`): `createFontsPlugin()` returns the plugin and the `PluginState` its hooks share. The Astro integration reads `inject` from that state.
+
+**Astro** (`src/frameworks/astro/`): the middleware adds the stylesheet and the preloads to every page, in dev, static builds and SSR. It imports `@pyyupsk/fonts/meta`, so the integration sets `ssr.noExternal`. A page chooses its preloads with `Astro.locals.fontPreloads`.
 
 **Plugin lifecycle** (`src/hooks/`):
 
