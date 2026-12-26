@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.5.0](https://github.com/pyyupsk/vite-fonts/compare/vite-fonts-v0.4.2...vite-fonts-v0.5.0) (2026-12-26)
+
+### ✨ Features
+
+- add weights and subset to font preloads ([5e136b8](https://github.com/pyyupsk/vite-fonts/commit/5e136b882471f407be0a7e21ddb46f8cbf50f803))
+- let Astro pages choose their font preloads ([777356d](https://github.com/pyyupsk/vite-fonts/commit/777356d4f34c429d5bfb6b0e154c396458c334c9))
+
+### 🐛 Bug Fixes
+
+- drop stale length headers from Astro pages ([f33a798](https://github.com/pyyupsk/vite-fonts/commit/f33a7980d5c632fab7e792c95d064bf905991e12))
+- keep dev font links out of built HTML ([e99382b](https://github.com/pyyupsk/vite-fonts/commit/e99382b78e14c3e95dd01353818792fa0208a7d8))
+- load font metadata in static Astro pages ([6edd5e2](https://github.com/pyyupsk/vite-fonts/commit/6edd5e243459a50b01caf05e8b649b12eca953f3))
+- recognize woff2 fonts by their bytes ([0f3bcd7](https://github.com/pyyupsk/vite-fonts/commit/0f3bcd7e7ae4cd990f8a61486972eb6803f0ad74))
+- retry failed font downloads ([16f1351](https://github.com/pyyupsk/vite-fonts/commit/16f1351a52fca93a5d5aa92633e51e52d40d9aa5))
+
+### 📚 Documentation
+
+- rewrite the README ([21ae032](https://github.com/pyyupsk/vite-fonts/commit/21ae0327827186921e5fac24c4eef0db500dd495))
+- say which failed downloads are retried ([16f9a12](https://github.com/pyyupsk/vite-fonts/commit/16f9a12fc4f6eebe02b5f237fd40b67764563afc))
+
 ## [0.4.2](https://github.com/pyyupsk/vite-fonts/compare/vite-fonts-v0.4.1...vite-fonts-v0.4.2) (2026-11-30)
 
 ### 🐛 Bug Fixes
