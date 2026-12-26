@@ -14,5 +14,5 @@ export default defineConfig({
   clean: true,
   sourcemap: false,
   copy: [{ from: '../src/client.d.ts', to: '../dist' }],
-  deps: { neverBundle: ['vite'] },
+  deps: { neverBundle: ['vite', '@pyyupsk/fonts/meta'] },
 })

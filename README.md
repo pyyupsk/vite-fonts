@@ -48,6 +48,18 @@ export default defineConfig({
 })
 ```
 
+Every page links the stylesheet and preloads the fonts that the `preload` option selects. This works in dev, in static builds and in SSR. If a page needs other preloads, set `Astro.locals.fontPreloads` in the page or its layout:
+
+```astro
+---
+import { preloads } from '@pyyupsk/fonts/meta'
+
+Astro.locals.fontPreloads = preloads.filter((p) => p.subset === 'latin')
+---
+```
+
+Set it to `[]` to preload nothing. If a page already has a preload link for one of these fonts, the integration adds no other preloads to it, unless the page sets `fontPreloads`. With `inject: 'manual'` or `inject: false`, the integration adds no links, so `fontPreloads` has no effect.
+
 ### SSR frameworks
 
 Frameworks such as TanStack Start, React Router and SvelteKit render HTML at request time. The plugin cannot add preload tags to that HTML. Render them in your document head from `@pyyupsk/fonts/meta`. Example for TanStack Start:

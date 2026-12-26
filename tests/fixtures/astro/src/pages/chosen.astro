@@ -1,0 +1,12 @@
+---
+import { preloads } from '@pyyupsk/fonts/meta'
+
+Astro.locals.fontPreloads = preloads.filter((p) => p.weights.includes(700))
+---
+
+<html>
+  <head>
+    <title>chosen</title>
+  </head>
+  <body></body>
+</html>

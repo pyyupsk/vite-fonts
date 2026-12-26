@@ -1,7 +1,5 @@
 import type { AstroIntegration } from 'astro'
 
-import { injectIntoHtmlFiles } from '@/hooks/inject-html'
-
 import { createFontsPlugin } from '../../plugin'
 import type { FontsInput } from '../../types'
 
@@ -18,17 +16,27 @@ export function fonts(input: FontsInput): AstroIntegration {
     hooks: {
       'astro:config:setup': ({ updateConfig, addMiddleware }) => {
         updateConfig({ vite: { plugins: [plugin as any] } })
-        // The middleware links fonts.css into every page, so it only runs for inject: 'auto'.
+        // The middleware links the fonts into every page, so it only runs for inject: 'auto'.
         if (state.config.inject !== 'auto') return
+        // The middleware imports a virtual module, which Node cannot load from node_modules.
+        updateConfig({ vite: { ssr: { noExternal: ['@pyyupsk/vite-fonts'] } } })
         addMiddleware({
           entrypoint: '@pyyupsk/vite-fonts/astro/middleware',
           order: 'pre',
         })
       },
-      // Astro writes the HTML after the Vite builds, so closeBundle finds no pages.
-      'astro:build:done': () => {
-        if (state.config.inject !== 'auto' || !state.htmlInject) return
-        injectIntoHtmlFiles(state.htmlInject, state.base)
+      'astro:config:done': ({ injectTypes }) => {
+        // Astro has injectTypes since 4.14.
+        injectTypes?.({
+          filename: 'locals.d.ts',
+          content: `declare namespace App {
+  interface Locals {
+    /** Fonts that this page preloads. Without it, the page preloads all selected fonts. */
+    fontPreloads?: import('@pyyupsk/fonts/meta').FontPreload[]
+  }
+}
+`,
+        })
       },
     },
   }
